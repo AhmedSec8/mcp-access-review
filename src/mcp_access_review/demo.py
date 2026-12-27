@@ -134,6 +134,11 @@ def run_demo(out_dir: Path, lang: str, repeat: int, mutation: bool, keep_lab: bo
     print(f"  F6: {rec['f6']['with_marker_and_count_rules']['as_approved']} of {rec['f6']['with_marker_and_count_rules']['removals']}"
           f" removals ended AS_APPROVED (without the marker and count rules:"
           f" {rec['f6']['without_them']['as_approved']} of {rec['f6']['without_them']['removals']}); slots left: {rec['slots_left_after_each_case']}")
+    vc = rec["f6"].get("value_changes", {})
+    print(f"  F6 changed values: {vc.get('as_approved', 0)} of {vc.get('edits', 0)} still AS_APPROVED"
+          f" (in {vc.get('results', 0)} results judged AS_APPROVED)")
+    for item in vc.get("still_as_approved", [])[:10]:
+        print(f"    still AS_APPROVED after changing: {item}")
     for p in paths:
         print(f"  {p}")
     if not keep_lab:

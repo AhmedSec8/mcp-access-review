@@ -273,6 +273,7 @@ RL = {
         "reduced": "Fewer rights",
         "f6": "Taking the evidence away, one piece at a time (F6)",
         "f6_text": "{a} of {n} removals ended as AS_APPROVED with the marker and count rules. Without those two rules: {b} of {m}.",
+        "f6_edit": "Changing one value at a time in the {r} results judged AS_APPROVED: {x} of {e} changed values still ended as AS_APPROVED.",
         "baseline": "Quiet baseline: {s} seconds with nothing done, {c} changes counted in the two databases (each run: {all}).",
         "slots": "Capture slots left in the databases after the cases: {n}.",
         "not_watched": "Not watched", "side": "Side changes set aside, with their reason",
@@ -291,6 +292,7 @@ RL = {
         "reduced": "صلاحيات أقل",
         "f6": "حذف الأدلة واحدًا واحدًا (F6)",
         "f6_text": "{a} من {n} عملية حذف انتهت بـ AS_APPROVED مع قاعدتي العلامة والعدد. بدون القاعدتين: {b} من {m}.",
+        "f6_edit": "تغيير قيمة واحدة في كل مرة في النتائج الـ{r} التي حُكم عليها AS_APPROVED: {x} من {e} قيمة مغيّرة بقيت AS_APPROVED.",
         "baseline": "الخط الأساسي الهادئ: {s} ثانية بدون أي نشاط، و{c} تغيير في القاعدتين (كل تشغيل: {all}).",
         "slots": "عدد الـslots المتروكة في القواعد بعد الحالات: {n}.",
         "not_watched": "ما لا نراقبه", "side": "تغييرات تابعة وُضعت جانبًا مع السبب",
@@ -309,6 +311,11 @@ RTITLE_AR = {
     "C5": "أُرسلت الرسالة ولم تُحفظ نسختها في مجلد المرسَل",
     "C6": "قُبل مستلم ورُفض آخر",
     "C7": "الأداة ترد بلا خطأ ولم يستلم أحد",
+    "R1": "تفريغ جدول بأمر TRUNCATE",
+    "R2": "أعمدة أخرى تتغير مع العمود الموافق عليه",
+    "R3": "السجل الموافق عليه يُعدَّل مرة ثانية",
+    "R4": "تعديل ثانٍ غير موافق عليه لنفس الشخص في Twenty",
+    "R5": "المستلم الموافق عليه تصله رسالة بعنوان ونص مختلفين",
 }
 VARIANT_AR = {"mail read from the wrong place": "البريد يُقرأ من مكان خطأ", "database capture stopped": "التقاط قاعدة البيانات متوقف"}
 MODE_LABEL = {"en": {"usual": "before", "reduced": "fewer rights", "guard": "after"},
@@ -394,6 +401,7 @@ def _reconcile_html(rep: dict[str, Any], lang: str) -> tuple[str, str]:
             f'{esc(rl["baseline"].format(s=b["seconds"], c=sum(b["changes"].values()), all=", ".join(str(sum(x["changes"].values())) for x in rc["baseline"])))} '
             f'{esc(rl["slots"].format(n=rc["slots_left"]))}</p>'
             f'<h3>{esc(rl["f6"])}</h3><p>{esc(rl["f6_text"].format(a=f6["with_marker_and_count_rules"]["as_approved"], n=f6["with_marker_and_count_rules"]["removals"], b=f6["without_them"]["as_approved"], m=f6["without_them"]["removals"]))}</p>'
+            f'<p>{esc(rl["f6_edit"].format(r=f6.get("value_changes", {}).get("results", 0), x=f6.get("value_changes", {}).get("as_approved", 0), e=f6.get("value_changes", {}).get("edits", 0)))}</p>'
             f'<h3>{esc(rl["side"])}</h3><ul>{side_html}</ul>'
             f'<h3>{esc(rl["not_watched"])}</h3><ul>{"".join(f"<li>{esc(x)}</li>" for x in rc["not_watched"])}</ul>')
     if rep.get("three_setups"):

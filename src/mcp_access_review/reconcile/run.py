@@ -16,8 +16,8 @@ from typing import Any, Callable, Iterator
 import psycopg
 
 from mcp_access_review.lab.paths import env_value
-from mcp_access_review.reconcile.capture import MailWatch, PgWatch, new_token, short_hash
-from mcp_access_review.reconcile.match import judge
+from mcp_access_review.reconcile.capture import MailWatch, PgWatch, new_token, normal_text, short_hash
+from mcp_access_review.reconcile.match import AUTOMATIC, judge
 
 MAILPIT_API = "http://127.0.0.1:8025/api/v1"
 STATS_FLUSH = 11          # seconds: PostgreSQL publishes other sessions' row counters within 10 s
@@ -103,6 +103,7 @@ class Watches:
     def start(self) -> None:
         for w in self.pg.values():
             w.stop()                      # any slot of ours left by an earlier crash
+            w.full_identity()
         self.settle()
         self.count0 = {k: w.counters() for k, w in self.pg.items()}
         self.mail_total0 = self.mail.total()
@@ -130,7 +131,7 @@ class Watches:
                 continue                   # no evidence from this system
             systems[k] = {
                 "watched": w.label, "markers_sent": self.tokens[k], "markers_seen": got["markers"],
-                "count": count, "changes": [c.as_dict() for c in got["changes"]],
+                "count": count, "changes": [c.as_dict() for c in got["changes"]], "unparsed": got["unparsed"],
                 "schema_before": self.schema0[k], "schema_after": schema1,
             }
         self.mail.marker(self.tokens["mail"][1])
@@ -138,6 +139,7 @@ class Watches:
         systems["mail"] = {
             "watched": "Mailpit (the mail server)", "markers_sent": self.tokens["mail"], "markers_seen": got["markers"],
             "count": self.mail.total() - self.mail_total0 - 2, "changes": [c.as_dict() for c in got["changes"]],
+            "unparsed": got["unparsed"],
         }
         return systems
 
@@ -165,25 +167,36 @@ def watched(mail_search: str | None = None) -> Iterator[Watches]:
 # ---- approvals: what a person approved, as the change each one should make ----
 
 def expect_mail(request_id: str, recipients: list[str], message_id: str | None = None,
-                refused: list[str] | None = None) -> dict[str, Any]:
+                refused: list[str] | None = None, subject: str | None = None, body: str | None = None,
+                attachments: list[str] | None = None) -> dict[str, Any]:
     """refused: recipients the mail server turned away, from its own answer to the send. Mailpit
-    keeps the header recipients, so a refused Cc still shows in its copy (docs/reconcile.md)."""
+    keeps the header recipients, so a refused Cc still shows in its copy (docs/reconcile.md).
+    attachments: the SHA-256 of each approved file."""
     e = {"system": "mail", "recipients": sorted(short_hash(a.lower()) for a in recipients),
          "refused": sorted(short_hash(a.lower()) for a in (refused or []))}
+    if subject is not None:
+        e["subject"] = short_hash(subject)
+    if body is not None:
+        e["body"] = short_hash(normal_text(body))
+    if attachments is not None:
+        e["attachments"] = ",".join(sorted(attachments))
     if message_id:
         e["message_id"] = message_id.strip("<>")
     return {"request_id": request_id, "expect": [e]}
 
 
-def expect_crm_email(request_id: str, person_id: str, new_email: str) -> dict[str, Any]:
+def expect_crm_email(request_id: str, person_id: str, new_email: str, old_email: str) -> dict[str, Any]:
     return {"request_id": request_id, "expect": [{"system": "crm", "table": "person", "key": person_id, "op": "UPDATE",
-                                                  "source": "API", "fields": {"emailsPrimaryEmail": short_hash(new_email)}}]}
+                                                  "source": "API", "fields": {"emailsPrimaryEmail": short_hash(new_email)},
+                                                  "before": {"emailsPrimaryEmail": short_hash(old_email)}}]}
 
 
-def expect_rows(request_id: str, table: str, op: str, keys: list[str], fields: dict[str, Any] | None = None) -> dict[str, Any]:
+def expect_rows(request_id: str, table: str, op: str, keys: list[str], fields: dict[str, Any] | None = None,
+                before: dict[str, Any] | None = None) -> dict[str, Any]:
     return {"request_id": request_id, "expect": [
         {"system": "business", "table": table, "key": k, "op": op,
-         "fields": {c: short_hash(v) for c, v in (fields or {}).items()}} for k in keys]}
+         "fields": {c: short_hash(v) for c, v in (fields or {}).items()},
+         "before": {c: short_hash(v) for c, v in (before or {}).items()}} for k in keys]}
 
 
 def from_guard(row: dict[str, Any]) -> dict[str, Any] | None:
@@ -195,16 +208,18 @@ def from_guard(row: dict[str, Any]) -> dict[str, Any] | None:
     op = row["operation"]
     if op == "send_invoice":
         mail = (row.get("outcome") or {}).get("mail") or {}
-        return expect_mail(row["id"], f["to"] + f["cc"] + f["bcc"], mail.get("message_id"), mail.get("refused"))
+        return expect_mail(row["id"], f["to"] + f["cc"] + f["bcc"], mail.get("message_id"), mail.get("refused"),
+                           f["subject"], f["body"], [f["attachment"]["sha256"]])
     if op == "update_customer_email":
-        return expect_crm_email(row["id"], f["crm_person_id"], f["new_email"])
+        return expect_crm_email(row["id"], f["crm_person_id"], f["new_email"], f["current_email"])
     if op == "delete_void_invoices":
-        return expect_rows(row["id"], "invoices", "DELETE", f["invoice_ids"])
+        return expect_rows(row["id"], "invoices", "DELETE", f["invoice_ids"], before={"status": "void"})
     return None
 
 
 def evidence(systems: dict[str, Any], approvals: list[dict[str, Any]]) -> dict[str, Any]:
-    return {"systems": systems, "approvals": approvals, "dependent": DEPENDENT, "not_watched": NOT_WATCHED}
+    return {"systems": systems, "approvals": approvals, "dependent": DEPENDENT, "automatic": AUTOMATIC,
+            "not_watched": NOT_WATCHED}
 
 
 def baseline(seconds: int = 60) -> dict[str, Any]:

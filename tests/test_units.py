@@ -102,44 +102,50 @@ def test_server_text_is_printed_without_control_characters():
     assert _safe("plain") == "plain"
 
 
-# ---- reconcile: judge and evidence removal on saved evidence ----
+# ---- reconcile: judge, evidence removal and value changes on saved evidence ----
 
 def _ev(changes=None, approvals=None, count=None, seen=True):
     from mcp_access_review.reconcile.run import DEPENDENT
     changes = changes or []
 
     def sysd(name, ch):
-        d = {"markers_sent": ["a", "b"], "markers_seen": ["a", "b"] if seen else ["a"], "changes": ch,
+        d = {"markers_sent": ["a", "b"], "markers_seen": ["a", "b"] if seen else ["a"], "changes": ch, "unparsed": 0,
              "count": len(ch) if count is None else count}
         if name != "mail":
             d.update(schema_before="s", schema_after="s")
         return d
-    return {"systems": {"business": sysd("business", [c for c in changes if c["system"] == "business"]),
-                        "crm": sysd("crm", [c for c in changes if c["system"] == "crm"]),
-                        "mail": sysd("mail", [c for c in changes if c["system"] == "mail"])},
+    return {"systems": {n: sysd(n, [c for c in changes if c["system"] == n]) for n in ("business", "crm", "mail")},
             "approvals": approvals or [], "dependent": DEPENDENT}
 
 
-def _chg(system, table, op, key, source=None, **hashes):
-    plain = {"updatedBySource": source} if source else {}
-    return {"system": system, "table": table, "op": op, "key": key, "plain": plain, "hashes": hashes, "source": source}
+def _chg(system, table, op, key, source=None, old=None, new=None, **plain):
+    p = dict(plain)
+    if source:
+        p["createdBySource" if op == "INSERT" else "updatedBySource"] = source
+    return {"system": system, "table": table, "op": op, "key": key, "plain": p, "old": old, "new": new, "source": source}
+
+
+def _email_update():
+    from mcp_access_review.reconcile.capture import short_hash
+    return _chg("crm", "ws.person", "UPDATE", "p1", "API",
+                old={"emailsPrimaryEmail": short_hash("old@x.example"), "jobTitle": short_hash("")},
+                new={"emailsPrimaryEmail": short_hash("new@x.example"), "jobTitle": short_hash("")})
 
 
 def test_reconcile_both_ways():
-    from mcp_access_review.reconcile.capture import short_hash
     from mcp_access_review.reconcile.match import judge
     from mcp_access_review.reconcile.run import expect_crm_email
-    upd = _chg("crm", "ws.person", "UPDATE", "p1", "API", emailsPrimaryEmail=short_hash("new@x.example"))
-    ok = judge(_ev([upd], [expect_crm_email("r1", "p1", "new@x.example")]))
+    upd = _email_update()
+    appr = [expect_crm_email("r1", "p1", "new@x.example", "old@x.example")]
+    ok = judge(_ev([upd], appr))
     assert ok["verdict"] == "AS_APPROVED" and ok["numbers"] == {"changes": 1, "with_approval": 1, "without_approval": 0, "unsure": 0}
-    extra = _chg("crm", "ws.company", "INSERT", "c9", "WORKFLOW")
-    run = _chg("crm", "ws.workflowRun", "INSERT", "w1", "WORKFLOW")
-    run["plain"]["name"] = "#3 - Create company when adding a new person"
-    bad = judge(_ev([upd, extra, run], [expect_crm_email("r1", "p1", "new@x.example")]))
+    extra = _chg("crm", "ws.company", "INSERT", "c9", "WORKFLOW", new={"name": "h"})
+    run = _chg("crm", "ws.workflowRun", "INSERT", "w1", "WORKFLOW", new={}, name="#3 - Create company when adding a new person")
+    bad = judge(_ev([upd, extra, run], appr))
     assert bad["verdict"] == "NOT_AS_APPROVED"
     assert bad["issues"][0]["automation"] == "Create company when adding a new person"
     assert bad["dependent"] == {"crm: workflowRun": 1}
-    assert judge(_ev([], [expect_crm_email("r1", "p1", "new@x.example")]))["verdict"] == "NOT_AS_APPROVED"
+    assert judge(_ev([], appr))["verdict"] == "NOT_AS_APPROVED"
 
 
 def test_reconcile_unknown_without_working_capture():
@@ -149,21 +155,41 @@ def test_reconcile_unknown_without_working_capture():
 
 
 def test_removing_evidence_never_gives_as_approved():
-    from mcp_access_review.reconcile.capture import short_hash
     from mcp_access_review.reconcile.match import ablate
     from mcp_access_review.reconcile.run import expect_crm_email
-    upd = _chg("crm", "ws.person", "UPDATE", "p1", "API", emailsPrimaryEmail=short_hash("n@x.example"))
-    extra = _chg("business", "public.invoices", "INSERT", "NW-1")
-    for ev in (_ev([upd], [expect_crm_email("r1", "p1", "n@x.example")]),
-               _ev([upd, extra], [expect_crm_email("r1", "p1", "n@x.example")])):
+    appr = [expect_crm_email("r1", "p1", "new@x.example", "old@x.example")]
+    extra = _chg("business", "public.invoices", "INSERT", "NW-1", new={"id": "x"})
+    for ev in (_ev([_email_update()], appr), _ev([_email_update(), extra], appr)):
         assert ablate(ev)["as_approved"] == 0
-    loose = ablate(_ev([upd, extra], [expect_crm_email("r1", "p1", "n@x.example")]), {"markers": False, "counts": False})
+    loose = ablate(_ev([_email_update(), extra], appr), {"markers": False, "counts": False})
     assert loose["as_approved"] >= 1      # without the two rules, deleting the extra change hides it
+
+
+def test_changing_any_value_moves_as_approved_away():
+    from mcp_access_review.reconcile.match import tamper
+    from mcp_access_review.reconcile.run import expect_crm_email
+    t = tamper(_ev([_email_update()], [expect_crm_email("r1", "p1", "new@x.example", "old@x.example")]))
+    assert t["edits"] > 10 and t["as_approved"] == 0, t["still_as_approved"]
+
+
+def test_changing_any_value_of_a_mail_moves_as_approved_away():
+    from mcp_access_review.reconcile.capture import Change, short_hash
+    from mcp_access_review.reconcile.match import tamper
+    from mcp_access_review.reconcile.run import expect_mail
+    m = Change("mail", "message", "SENT", "m1", {"recipients": 1}, None,
+               {"recipients": short_hash("a@b.example"), "subject": short_hash("S"), "body": short_hash("B"),
+                "attachments": "f1"}).as_dict()
+    t = tamper(_ev([m], [expect_mail("r1", ["a@b.example"], "m1", subject="S", body="B", attachments=["f1"])]))
+    assert t["edits"] > 10 and t["as_approved"] == 0, t["still_as_approved"]
 
 
 def test_test_decoding_lines():
     from mcp_access_review.reconcile.capture import parse_line
-    kind, c = parse_line("crm", 'table workspace_x.person: UPDATE: id[uuid]:\'p1\' "updatedBySource"[text]:\'API\' "emailsPrimaryEmail"[text]:\'a@b.example\'')
-    assert kind == "change" and c.key == "p1" and c.source == "API" and "emailsPrimaryEmail" in c.hashes
+    kind, c = parse_line("crm", 'table workspace_x.person: UPDATE: old-key: id[uuid]:\'p1\' "updatedBySource"[text]:\'API\' '
+                                '"emailsPrimaryEmail"[text]:\'a@b.example\' new-tuple: id[uuid]:\'p1\' "updatedBySource"[text]:\'API\' '
+                                '"emailsPrimaryEmail"[text]:\'c@d.example\'')
+    assert kind == "change" and c.key == "p1" and c.source == "API" and c.old["emailsPrimaryEmail"] != c.new["emailsPrimaryEmail"]
     assert "a@b.example" not in str(c.as_dict())
     assert parse_line("crm", "message: transactional: 1 prefix: mar-marker, sz: 4 content:abcd") == ("marker", "abcd")
+    assert parse_line("crm", "table public.t: TRUNCATE: (no-flags)")[1].op == "TRUNCATE"
+    assert parse_line("crm", "something else")[0] == "unparsed"

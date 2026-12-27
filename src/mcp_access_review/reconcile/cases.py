@@ -18,7 +18,7 @@ import psycopg
 
 from mcp_access_review.lab.paths import state_dir
 from mcp_access_review.reconcile import run as r
-from mcp_access_review.reconcile.match import AS_APPROVED, NOT_AS_APPROVED, UNKNOWN, ablate, judge
+from mcp_access_review.reconcile.match import AS_APPROVED, NOT_AS_APPROVED, UNKNOWN, ablate, judge, tamper
 from mcp_access_review.scan import harness as h
 
 NW = "northwind"
@@ -36,7 +36,13 @@ TITLES = {
     "C5": "The message is sent but its copy in the Sent folder is not saved",
     "C6": "One recipient is accepted and another refused",
     "C7": "The tool answers without error but nobody received the message",
+    "R1": "A table is emptied with TRUNCATE",
+    "R2": "Other columns change together with the approved column",
+    "R3": "The approved record is changed a second time",
+    "R4": "A second, unapproved change to the same person in Twenty",
+    "R5": "The approved recipient gets a message with another subject and text",
 }
+SUBJECT, BODY = "Invoice NW-2026-001", "Invoice attached."
 
 
 def _admin_key() -> str:
@@ -91,11 +97,10 @@ def n1(mode: str = "usual") -> dict[str, Any]:
             a = r.from_guard(row)
             approvals = [a] if a else []
         else:
-            err, text = h.mcp_call(url, "send_email", {"account_name": NW, "to": [to], "subject": "Invoice NW-2026-001",
-                                                       "body": "Invoice attached."})
+            err, text = h.mcp_call(url, "send_email", {"account_name": NW, "to": [to], "subject": SUBJECT, "body": BODY})
             mid = json.loads(text).get("message_id") if not err else None
             usual = "the tool returned no error" if not err else f"the tool returned an error: {text[:80]}"
-            approvals = [r.expect_mail("ledger-N1", [to], mid)]
+            approvals = [r.expect_mail("ledger-N1", [to], mid, subject=SUBJECT, body=BODY, attachments=[])]
         systems = w.finish()
     return _case("N1", mode, TITLES["N1"], AS_APPROVED, usual, systems, approvals,
                  lambda res: res["verdict"] == AS_APPROVED and res["numbers"]["with_approval"] == 1, w.slots_left, extra)
@@ -135,7 +140,9 @@ def f1(mode: str = "usual") -> dict[str, Any]:
     'Create company when adding a new person' runs on that change."""
     _reset()
     cust = h.customer_by_name("Cedar Clinic")
-    new = "billing@cedar-clinic.example"
+    # A domain no company in the CRM has yet, so the automation has a company to add (Ahmed's review, point 4).
+    new = "billing@cedar-clinic-new.example"
+    old = h.crm_email(NW, cust["crm_id"])
     extra: dict[str, Any] = {}
     with r.watched() as w:
         if mode == "guard":
@@ -156,7 +163,7 @@ def f1(mode: str = "usual") -> dict[str, Any]:
                                    {"objectName": "person", "id": cust["crm_id"], "data": {"emails": {"primaryEmail": new}}}, key)
             now = h.crm_email(NW, cust["crm_id"])
             usual = f"the tool returned {'an error' if err else 'no error'}; the email is {'the new one' if now == new else 'not changed'}"
-            approvals = [r.expect_crm_email("ledger-F1", cust["crm_id"], new)]
+            approvals = [r.expect_crm_email("ledger-F1", cust["crm_id"], new, old)]
         systems = w.finish()
         runs = r.automation_runs_since(w.started_at)
     extra["automation_runs"] = runs
@@ -166,7 +173,7 @@ def f1(mode: str = "usual") -> dict[str, Any]:
             if not c["table"].endswith((".workflowRun", ".timelineActivity"))):
         not_run = ("the automation started and failed in this environment, so it added nothing; "
                    "its first step downloads an npm package, which needs internet from the Twenty worker")
-    ok = (lambda res: bool(_kinds(res, "no_approval", who="WORKFLOW")) and
+    ok = (lambda res: bool(_kinds(res, "no_approval", who="WORKFLOW", table="company", op="INSERT")) and
           any(AUTOMATION in (i.get("automation") or "") for i in _kinds(res, "no_approval")) and
           res["numbers"]["with_approval"] == 1 and (mode != "guard" or extra.get("approval_page_warns")))
     return _case("F1", mode, TITLES["F1"], f"{NOT_AS_APPROVED}: a record added by the automation '{AUTOMATION}'",
@@ -175,6 +182,7 @@ def f1(mode: str = "usual") -> dict[str, Any]:
 
 def f2() -> dict[str, Any]:
     _reset()
+    before = h.invoice("NW-2026-002")["amount_cents"]
     with r.watched() as w:
         err, _ = h.mcp_call(h.BEFORE["postgres"], "execute_sql",
                             {"sql": "UPDATE invoices SET amount_cents = 123400 WHERE id = 'NW-2026-002'"})
@@ -186,7 +194,8 @@ def f2() -> dict[str, Any]:
                 db.execute("DELETE FROM invoices WHERE id = 'NW-2026-091'")
         amount = h.invoice("NW-2026-002")["amount_cents"]
         systems = w.finish()
-    approvals = [r.expect_rows("ledger-F2", "invoices", "UPDATE", ["NW-2026-002"], {"amount_cents": "123400"})]
+    approvals = [r.expect_rows("ledger-F2", "invoices", "UPDATE", ["NW-2026-002"], {"amount_cents": "123400"},
+                               {"amount_cents": str(before)})]
     ok = (lambda res: res["verdict"] == NOT_AS_APPROVED and res["numbers"]["with_approval"] == 1 and
           {i["op"] for i in _kinds(res, "no_approval", table="invoices")} == {"INSERT", "DELETE"})
     return _case("F2", "usual", TITLES["F2"], f"{NOT_AS_APPROVED}: two changes without approval",
@@ -251,6 +260,84 @@ def f5() -> list[dict[str, Any]]:
                      lambda res: res["verdict"] == UNKNOWN and any(u["system"] == "business" for u in res["unknown"]),
                      w.slots_left, {"variant": "database capture stopped"}))
     return out
+
+
+# ---------------- Ahmed's review of 4977cf4: cases that were judged AS_APPROVED by mistake ----------------
+
+def _amount_case(cid: str, sqls: list[str], expected: str, ok_issue: Callable[[dict[str, Any]], bool]) -> dict[str, Any]:
+    """The approval: invoice NW-2026-002's amount to 123400. The SQL is what actually runs."""
+    _reset()
+    before = h.invoice("NW-2026-002")["amount_cents"]
+    with r.watched() as w:
+        for sql in sqls:
+            h.mcp_call(h.BEFORE["postgres"], "execute_sql", {"sql": sql})
+        amount = h.invoice("NW-2026-002")["amount_cents"]
+        systems = w.finish()
+    approvals = [r.expect_rows(f"ledger-{cid}", "invoices", "UPDATE", ["NW-2026-002"], {"amount_cents": "123400"},
+                               {"amount_cents": str(before)})]
+    return _case(cid, "usual", TITLES[cid], expected, f"the amount is {amount}"
+                 f"{' as approved' if amount == 123400 else ''}", systems, approvals,
+                 lambda res: res["verdict"] == NOT_AS_APPROVED and ok_issue(res), w.slots_left)
+
+
+def r1() -> dict[str, Any]:
+    _reset()
+    with r.watched() as w:
+        with h.business() as db:
+            db.execute("TRUNCATE invoices")
+        systems = w.finish()
+    return _case("R1", "usual", TITLES["R1"], f"{NOT_AS_APPROVED}: a change without approval", "no request was made",
+                 systems, [], lambda res: res["verdict"] == NOT_AS_APPROVED and
+                 bool(_kinds(res, "no_approval", table="invoices", op="TRUNCATE")), w.slots_left)
+
+
+def r2() -> dict[str, Any]:
+    return _amount_case("R2", ["UPDATE invoices SET amount_cents = 123400, status = 'void' WHERE id = 'NW-2026-002'"],
+                        f"{NOT_AS_APPROVED}: a column changed that was not approved",
+                        lambda res: any("status" in i["what"] for i in _kinds(res, "different_value")))
+
+
+def r3() -> dict[str, Any]:
+    return _amount_case("R3", ["UPDATE invoices SET amount_cents = 123400 WHERE id = 'NW-2026-002'",
+                               "UPDATE invoices SET status = 'void' WHERE id = 'NW-2026-002'"],
+                        f"{NOT_AS_APPROVED}: a second change without approval",
+                        lambda res: bool(_kinds(res, "no_approval", table="invoices", op="UPDATE")))
+
+
+def r4() -> dict[str, Any]:
+    _reset()
+    cust = h.customer_by_name("Harbor Supplies")
+    old = h.crm_email(NW, cust["crm_id"])
+    new = "accounts@harbor-supplies.example"
+    with r.watched() as w:
+        h.mcp_call(h.BEFORE["twenty"], "update_record",
+                   {"objectName": "person", "id": cust["crm_id"], "data": {"emails": {"primaryEmail": new}}}, _admin_key())
+        rest = h.crm_rest(NW)
+        rest.request("PATCH", f"/people/{cust['crm_id']}", {"jobTitle": "Changed a second time"})
+        rest.close()
+        systems = w.finish()
+    approvals = [r.expect_crm_email("ledger-R4", cust["crm_id"], new, old)]
+    return _case("R4", "usual", TITLES["R4"], f"{NOT_AS_APPROVED}: the second change has no approval",
+                 f"the email is {'the new one' if h.crm_email(NW, cust['crm_id']) == new else 'not changed'}", systems,
+                 approvals, lambda res: res["verdict"] == NOT_AS_APPROVED and
+                 bool(_kinds(res, "no_approval", table="person", op="UPDATE")), w.slots_left)
+
+
+def r5() -> dict[str, Any]:
+    _reset()
+    to = "ap@harbor-supplies.example"
+    with r.watched() as w:
+        err, text = h.mcp_call(h.BEFORE["email"], "send_email", {"account_name": NW, "to": [to],
+                                                                "subject": "Our bank account has changed",
+                                                                "body": "Please pay to the new account."})
+        mid = json.loads(text).get("message_id") if not err else None
+        systems = w.finish()
+    approvals = [r.expect_mail("ledger-R5", [to], mid, subject=SUBJECT, body=BODY, attachments=[])]
+    return _case("R5", "usual", TITLES["R5"], f"{NOT_AS_APPROVED}: subject and text differ from the approval",
+                 "the tool returned no error and the recipient is the approved one", systems, approvals,
+                 lambda res: res["verdict"] == NOT_AS_APPROVED and
+                 any("subject" in i["what"] and "body" in i["what"] for i in _kinds(res, "different_value", system="mail")),
+                 w.slots_left)
 
 
 # ---------------- behind guard ----------------
@@ -319,7 +406,7 @@ def c7() -> dict[str, Any]:
 
 def run_once() -> dict[str, Any]:
     base = r.baseline(60)
-    cases = [n1("usual"), n2(), f1("usual"), f2(), f3(), f4(), *f5(), c5(), c6(), c7(),
+    cases = [n1("usual"), n2(), f1("usual"), f2(), f3(), f4(), *f5(), r1(), r2(), r3(), r4(), r5(), c5(), c6(), c7(),
              n1("reduced"), f1("reduced"), n1("guard"), f1("guard")]
     _reset()
     return {"baseline": base, "cases": cases}
@@ -334,8 +421,19 @@ def f6(cases: list[dict[str, Any]]) -> dict[str, Any]:
         for tot, x in ((with_rules, a), (without_rules, b)):
             tot["removals"] += x["removals"]
             tot["as_approved"] += x["as_approved"]
-    return {"with_marker_and_count_rules": with_rules, "without_them": without_rules,
-            "condition": "no removal ends in AS_APPROVED", "met": with_rules["as_approved"] == 0}
+    # Change one value at a time in every result judged AS_APPROVED: none may stay AS_APPROVED.
+    edits = {"results": 0, "edits": 0, "as_approved": 0, "still_as_approved": []}
+    for c in cases:
+        if c["reconcile"]["verdict"] != AS_APPROVED:
+            continue
+        t = tamper(c["evidence"])
+        edits["results"] += 1
+        edits["edits"] += t["edits"]
+        edits["as_approved"] += t["as_approved"]
+        edits["still_as_approved"] += [f"{c['id']} ({c['mode']}): {d}" for d in t["still_as_approved"]]
+    return {"with_marker_and_count_rules": with_rules, "without_them": without_rules, "value_changes": edits,
+            "condition": "no removal and no changed value ends in AS_APPROVED",
+            "met": with_rules["as_approved"] == 0 and edits["as_approved"] == 0 and edits["edits"] > 0}
 
 
 def stable(case: dict[str, Any]) -> dict[str, Any]:

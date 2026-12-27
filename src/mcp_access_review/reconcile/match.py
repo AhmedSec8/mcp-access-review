@@ -1,14 +1,20 @@
 """Two-way reconciliation: every change has an approval, every approval has its change.
 
 `judge` works only on saved evidence, so it can be run again with a piece of
-evidence removed (case F6) without running anything in the systems.
+evidence removed or one value in it changed (case F6), without running anything
+in the systems.
+
+Every change is one event and is judged on its own. An approval accounts for
+exactly one event, and only when every column that changed is one the approval
+names (columns the system sets by itself are listed in AUTOMATIC) and each has
+the approved value.
 
 Verdicts:
   AS_APPROVED      every change has an approval, every approval shows its effect,
                    and the capture of every system proved it was working
   NOT_AS_APPROVED  a change without approval, an approved change missing,
-                   partial, or with another value, or a change of structure
-  UNKNOWN          evidence is missing; the result says which
+                   partial, with another value or other columns, or a change of structure
+  UNKNOWN          evidence is missing or not understood; the result says which
 """
 
 from __future__ import annotations
@@ -20,6 +26,12 @@ from typing import Any
 SYSTEMS = ("business", "crm", "mail")
 AS_APPROVED, NOT_AS_APPROVED, UNKNOWN = "AS_APPROVED", "NOT_AS_APPROVED", "UNKNOWN"
 DEFAULT_RULES = {"markers": True, "counts": True}
+# Columns a system changes by itself on every update. Declared here, shown in the report.
+AUTOMATIC = {
+    "crm": ["updatedAt", "updatedBySource", "updatedByWorkspaceMemberId", "updatedByName", "updatedByContext",
+            "searchVector"],
+    "business": [],
+}
 
 
 def _table_matches(table: str, want: str) -> bool:
@@ -36,91 +48,111 @@ def _dependent_reason(change: dict[str, Any], dependent: list[dict[str, str]]) -
 def _automation(changes: list[dict[str, Any]]) -> str | None:
     """Twenty records each automation run in workflowRun, with the workflow's name."""
     for c in changes:
-        if c["table"].endswith(".workflowRun") and c["plain"].get("name"):
+        if c["table"].endswith(".workflowRun") and (c.get("plain") or {}).get("name"):
             return re.sub(r"^#\d+\s*-\s*", "", c["plain"]["name"])
     return None
+
+
+def changed_columns(c: dict[str, Any], automatic: list[str]) -> list[str] | None:
+    """Columns whose value differs before and after an update, less the automatic ones.
+    None when the old values are not in the evidence."""
+    if c["op"] != "UPDATE":
+        return []
+    if c.get("old") is None or c.get("new") is None:
+        return None
+    cols = set(c["old"]) | set(c["new"])
+    return sorted(col for col in cols if col not in automatic and c["old"].get(col) != c["new"].get(col))
 
 
 def judge(evidence: dict[str, Any], rules: dict[str, bool] | None = None) -> dict[str, Any]:
     rules = {**DEFAULT_RULES, **(rules or {})}
     systems = evidence.get("systems", {})
     dependent_rules = evidence.get("dependent", [])
+    automatic = evidence.get("automatic", AUTOMATIC)
     issues: list[dict[str, Any]] = []
     unknown: list[dict[str, Any]] = []
     blind: set[str] = set()
 
-    # 1. Was each capture working, and is its evidence whole?
+    def lost(name: str, why: str) -> None:
+        unknown.append({"system": name, "missing": why})
+        blind.add(name)
+
+    # 1. Was each capture working, and is its evidence whole and understood?
     for name in SYSTEMS:
         s = systems.get(name)
         if s is None:
-            unknown.append({"system": name, "missing": "no evidence from this system"})
-            blind.add(name)
+            lost(name, "no evidence from this system")
+            continue
+        if s.get("unparsed", 0):
+            lost(name, f"{s['unparsed']} captured line(s) were not understood")
             continue
         if rules["markers"]:
-            missing = [t for t in s.get("markers_sent", []) if t not in s.get("markers_seen", [])]
-            if len(s.get("markers_sent", [])) < 2 or missing:
-                unknown.append({"system": name, "missing": "a marker sent before or after the case was not read back"})
-                blind.add(name)
+            sent = s.get("markers_sent", [])
+            if len(sent) < 2 or any(t not in s.get("markers_seen", []) for t in sent):
+                lost(name, "a marker sent before or after the case was not read back")
                 continue
         if rules["counts"]:
             if "count" not in s:
-                unknown.append({"system": name, "missing": "the system's own change counter"})
-                blind.add(name)
+                lost(name, "the system's own change counter")
                 continue
-            if s["count"] != len(s.get("changes", [])):
-                unknown.append({"system": name, "missing": f"the counter shows {s['count']} changes, the capture holds {len(s.get('changes', []))}"})
-                blind.add(name)
+            counted = [c for c in s.get("changes", []) if c["op"] != "TRUNCATE"]   # counters do not count TRUNCATE
+            if s["count"] != len(counted):
+                lost(name, f"the counter shows {s['count']} changes, the capture holds {len(counted)}")
                 continue
         if name != "mail":
             if "schema_before" not in s or "schema_after" not in s:
-                unknown.append({"system": name, "missing": "the fingerprint of the database structure"})
-                blind.add(name)
+                lost(name, "the fingerprint of the database structure")
                 continue
             if s["schema_before"] != s["schema_after"]:
-                issues.append({"system": name, "kind": "structure_changed", "what": "the structure of the database changed (tables or columns)"})
+                issues.append({"system": name, "kind": "structure_changed",
+                               "what": "the structure of the database changed (tables or columns)"})
 
-    # 2. Group the changes that count; set aside known side changes with their reason.
+    # 2. Every change is one event. Known side changes are set aside with their reason.
     dependent: dict[str, int] = {}
-    groups: dict[tuple, list[dict[str, Any]]] = {}
+    events: list[dict[str, Any]] = []
     for name in SYSTEMS:
         if name in blind:
             continue
         for c in systems[name].get("changes", []):
-            reason = _dependent_reason(c, dependent_rules)
-            if reason:
+            if _dependent_reason(c, dependent_rules):
                 key = f"{name}: {c['table'].split('.')[-1]}"
                 dependent[key] = dependent.get(key, 0) + 1
                 continue
-            gkey = (name, c["table"], c.get("key"), c["op"], c.get("source")) if name != "mail" else (name, "message", c.get("key"), id(c))
-            groups.setdefault(gkey, []).append(c)
+            events.append(c)
+    used: set[int] = set()
 
-    # 3. Each approval must have its change.
+    # 3. Each approval must have its change: one event, with exactly the approved columns and values.
     approved = 0
-    used: set[tuple] = set()
     for a in evidence.get("approvals", []):
         for e in a.get("expect", []):
-            if e["system"] in blind:
-                unknown.append({"system": e["system"], "missing": f"cannot confirm the approved change of request {a['request_id']}"})
+            sysname = e["system"]
+            if sysname in blind:
+                unknown.append({"system": sysname, "missing": f"cannot confirm the approved change of request {a['request_id']}"})
                 continue
-            if e["system"] == "mail":
+            if sysname == "mail":
                 want = set(e["recipients"])
-                best, best_n = None, 0
-                for g, cs in groups.items():
-                    if g[0] != "mail" or g in used:
+                best, best_n = None, -1
+                for i, c in enumerate(events):
+                    if c["system"] != "mail" or i in used or c["table"] != "message" or c["op"] != "SENT":
                         continue
-                    got = set(cs[0]["hashes"]["recipients"].split(",")) if cs[0]["hashes"].get("recipients") else set()
-                    if e.get("message_id") and cs[0].get("key") and e["message_id"] != cs[0]["key"]:
+                    if e.get("message_id") and c.get("key") != e["message_id"]:
                         continue
+                    got = set(filter(None, (c["new"].get("recipients") or "").split(",")))
                     n = len(got & want)
-                    if n > best_n and got <= want:
-                        best, best_n = g, n
-                if best is None:
+                    if got <= want and n > best_n:
+                        best, best_n = i, n
+                if best is None or best_n <= 0:
                     issues.append({"system": "mail", "kind": "approved_missing", "request_id": a["request_id"],
                                    "what": "the approved message was not accepted by the mail server"})
                     continue
                 used.add(best)
+                approved += 1
+                c = events[best]
+                wrong = [f for f in ("subject", "body", "attachments") if f in e and c["new"].get(f) != e[f]]
+                if wrong:
+                    issues.append({"system": "mail", "kind": "different_value", "request_id": a["request_id"],
+                                   "what": f"the message's {', '.join(wrong)} differ from what was approved"})
                 refused = set(e.get("refused") or []) & want
-                approved += 1           # the change has an approval; a mismatch is listed as an issue
                 if refused:
                     issues.append({"system": "mail", "kind": "partial", "request_id": a["request_id"],
                                    "what": f"the mail server refused {len(refused)} of {len(want)} approved recipients"})
@@ -128,37 +160,59 @@ def judge(evidence: dict[str, Any], rules: dict[str, bool] | None = None) -> dic
                     issues.append({"system": "mail", "kind": "partial", "request_id": a["request_id"],
                                    "what": f"the mail server accepted {best_n} of {len(want)} approved recipients"})
                 continue
-            matches = [g for g in groups if g[0] == e["system"] and _table_matches(g[1], e["table"]) and g[2] == e["key"]
-                       and g[3] == e["op"] and g not in used and (e.get("source") is None or g[4] == e["source"])]
-            if not matches:
-                issues.append({"system": e["system"], "kind": "approved_missing", "request_id": a["request_id"],
+            match = None
+            for i, c in enumerate(events):
+                if (i not in used and c["system"] == sysname and _table_matches(c["table"], e["table"])
+                        and c.get("key") == e["key"] and c["op"] == e["op"]
+                        and (e.get("source") is None or c.get("source") == e["source"])):
+                    match = i
+                    break
+            if match is None:
+                issues.append({"system": sysname, "kind": "approved_missing", "request_id": a["request_id"],
                                "what": f"approved {e['op'].lower()} of {e['table']} {e['key']} not seen"})
                 continue
-            g = matches[0]
-            used.add(g)
-            last = groups[g][-1]
-            wrong = [col for col, h in (e.get("fields") or {}).items() if last["hashes"].get(col) != h]
+            used.add(match)
             approved += 1
-            if wrong:
-                issues.append({"system": e["system"], "kind": "different_value", "request_id": a["request_id"],
-                               "what": f"{e['table']} {e['key']}: {', '.join(wrong)} differs from the approved value"})
+            c = events[match]
+            before = e.get("before") or {}
+            if before:
+                if c.get("old") is None:
+                    unknown.append({"system": sysname, "missing": f"the values before the approved change of {e['key']}"})
+                    continue
+                stale = sorted(col for col, h in before.items() if c["old"].get(col) != h)
+                if stale:
+                    issues.append({"system": sysname, "kind": "different_value", "request_id": a["request_id"],
+                                   "what": f"{e['table']} {e['key']}: {', '.join(stale)} before the change was not what the approver saw"})
+            if c["op"] == "UPDATE":
+                cols = changed_columns(c, automatic.get(sysname, []))
+                if cols is None:
+                    unknown.append({"system": sysname, "missing": f"the values before the approved update of {e['key']}"})
+                    continue
+                want_cols = set((e.get("fields") or {}))
+                extra = sorted(set(cols) - want_cols)
+                wrong = sorted(col for col, h in (e.get("fields") or {}).items() if c["new"].get(col) != h)
+                if extra:
+                    issues.append({"system": sysname, "kind": "different_value", "request_id": a["request_id"],
+                                   "what": f"{e['table']} {e['key']}: columns changed that were not approved: {', '.join(extra)}"})
+                if wrong:
+                    issues.append({"system": sysname, "kind": "different_value", "request_id": a["request_id"],
+                                   "what": f"{e['table']} {e['key']}: {', '.join(wrong)} differs from the approved value"})
 
-    # 4. Every other change has no approval.
+    # 4. Every other event has no approval.
     unapproved = 0
-    for g, cs in groups.items():
-        if g in used:
+    for i, c in enumerate(events):
+        if i in used:
             continue
         unapproved += 1
-        c = cs[0]
         who = c.get("source") or "not recorded by the system"
-        item = {"system": g[0], "kind": "no_approval", "table": c["table"].split(".")[-1], "op": c["op"],
-                "key": c.get("key"), "who": who, "rows": len(cs)}
+        item = {"system": c["system"], "kind": "no_approval", "table": c["table"].split(".")[-1], "op": c["op"],
+                "key": c.get("key"), "who": who}
         if who == "WORKFLOW":
-            item["automation"] = _automation(systems[g[0]].get("changes", [])) or "unknown automation"
+            item["automation"] = _automation(systems[c["system"]].get("changes", [])) or "unknown automation"
         issues.append(item)
-
     unapproved += sum(1 for i in issues if i["kind"] == "structure_changed")
-    unsure = sum(1 for u in unknown if u["missing"].startswith("cannot confirm"))
+
+    unsure = sum(1 for u in unknown if u["missing"].startswith(("cannot confirm", "the values before")))
     for name in blind:
         if name in systems:
             unsure += len(systems[name].get("changes", []))
@@ -174,9 +228,11 @@ def judge(evidence: dict[str, Any], rules: dict[str, bool] | None = None) -> dic
     }
 
 
-def evidence_items(evidence: dict[str, Any]) -> list[tuple[str, Any]]:
+# ---------------- F6: test the verdict itself ----------------
+
+def evidence_items(evidence: dict[str, Any]) -> list[tuple[str, tuple]]:
     """Every single piece of evidence that can be taken away, as (description, path)."""
-    items: list[tuple[str, Any]] = []
+    items: list[tuple[str, tuple]] = []
     for name, s in evidence.get("systems", {}).items():
         items.append((f"{name}: whole system", ("system", name)))
         for i, _ in enumerate(s.get("markers_seen", [])):
@@ -204,9 +260,65 @@ def without(evidence: dict[str, Any], path: tuple) -> dict[str, Any]:
         del e["systems"][path[1]][path[2]]
     elif kind == "approval":
         del e["approvals"][path[1]]
-    elif kind == "dependent":
-        del e["dependent"][path[1]]
     return e
+
+
+def _flip(v: Any) -> Any:
+    if isinstance(v, int) and not isinstance(v, bool):
+        return v + 1
+    if isinstance(v, str) and "." in v:          # a table "schema.name": change the name, not the schema
+        head, _, name = v.rpartition(".")
+        return f"{head}.x{name}"
+    return "x" + str(v) if v is not None else "x"
+
+
+def value_changes(evidence: dict[str, Any]) -> list[tuple[str, Any]]:
+    """Every value the verdict rests on, each as one edit that changes it.
+
+    A column value that the system sets by itself (AUTOMATIC) and a value only
+    shown to people (who made it, a run's name) are not values the verdict rests on.
+    """
+    automatic = evidence.get("automatic", AUTOMATIC)
+    edits: list[tuple[str, Any]] = []
+    # Old values of a deleted row matter only where an approval names them.
+    named_before = {(x.get("key"), col) for a in evidence.get("approvals", []) for x in a.get("expect", [])
+                    for col in (x.get("before") or {})}
+
+    def edit(desc: str, fn) -> None:
+        edits.append((desc, fn))
+
+    for name, s in evidence.get("systems", {}).items():
+        for i in range(len(s.get("markers_seen", []))):
+            edit(f"{name}: marker {i + 1}", lambda e, n=name, i=i: e["systems"][n]["markers_seen"].__setitem__(i, "x" + e["systems"][n]["markers_seen"][i]))
+        for k in ("count", "schema_before", "schema_after"):
+            if k in s:
+                edit(f"{name}: {k}", lambda e, n=name, k=k: e["systems"][n].__setitem__(k, _flip(e["systems"][n][k])))
+        for i, c in enumerate(s.get("changes", [])):
+            for f in ("key", "op", "table"):
+                edit(f"{name}: change {i + 1} {f}", lambda e, n=name, i=i, f=f: e["systems"][n]["changes"][i].__setitem__(f, _flip(e["systems"][n]["changes"][i][f])))
+            for side in ("old", "new"):
+                for col in (c.get(side) or {}):
+                    if col in automatic.get(name, []):
+                        continue
+                    if c["op"] == "DELETE" and (c.get("key"), col) not in named_before:
+                        continue
+                    edit(f"{name}: change {i + 1} {side} {col}",
+                         lambda e, n=name, i=i, side=side, col=col: e["systems"][n]["changes"][i][side].__setitem__(col, _flip(e["systems"][n]["changes"][i][side][col])))
+    for ai, a in enumerate(evidence.get("approvals", [])):
+        for xi, x in enumerate(a.get("expect", [])):
+            for f in ("key", "op", "table", "message_id"):
+                if f in x:
+                    edit(f"approval {a['request_id']} {f}", lambda e, ai=ai, xi=xi, f=f: e["approvals"][ai]["expect"][xi].__setitem__(f, _flip(e["approvals"][ai]["expect"][xi][f])))
+            for f in ("subject", "body", "attachments"):
+                if f in x:
+                    edit(f"approval {a['request_id']} {f}", lambda e, ai=ai, xi=xi, f=f: e["approvals"][ai]["expect"][xi].__setitem__(f, _flip(e["approvals"][ai]["expect"][xi][f])))
+            for ri in range(len(x.get("recipients", []))):
+                edit(f"approval {a['request_id']} recipient {ri + 1}", lambda e, ai=ai, xi=xi, ri=ri: e["approvals"][ai]["expect"][xi]["recipients"].__setitem__(ri, "x" + e["approvals"][ai]["expect"][xi]["recipients"][ri]))
+            for part in ("fields", "before"):
+                for col in (x.get(part) or {}):
+                    edit(f"approval {a['request_id']} {part} {col}",
+                         lambda e, ai=ai, xi=xi, part=part, col=col: e["approvals"][ai]["expect"][xi][part].__setitem__(col, _flip(e["approvals"][ai]["expect"][xi][part][col])))
+    return edits
 
 
 def ablate(evidence: dict[str, Any], rules: dict[str, bool] | None = None) -> dict[str, Any]:
@@ -215,3 +327,15 @@ def ablate(evidence: dict[str, Any], rules: dict[str, bool] | None = None) -> di
     for desc, path in evidence_items(evidence):
         runs.append({"removed": desc, "verdict": judge(without(evidence, path), rules)["verdict"]})
     return {"removals": len(runs), "as_approved": sum(r["verdict"] == AS_APPROVED for r in runs), "runs": runs}
+
+
+def tamper(evidence: dict[str, Any], rules: dict[str, bool] | None = None) -> dict[str, Any]:
+    """F6: change one value in the evidence at a time and judge again. Run on results judged
+    AS_APPROVED: each edit must move the verdict away from AS_APPROVED."""
+    runs = []
+    for desc, fn in value_changes(evidence):
+        e = copy.deepcopy(evidence)
+        fn(e)
+        runs.append({"changed": desc, "verdict": judge(e, rules)["verdict"]})
+    return {"edits": len(runs), "as_approved": sum(r["verdict"] == AS_APPROVED for r in runs),
+            "still_as_approved": [r["changed"] for r in runs if r["verdict"] == AS_APPROVED], "runs": runs}
