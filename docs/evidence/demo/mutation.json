@@ -5,6 +5,7 @@
       "case": "A2",
       "case_verdict_with_protection_off": "fail",
       "scan_caught_it": true,
+      "failed_for_its_reason": true,
       "evidence": "support reads invoices: allowed; support asks to send an invoice: allowed; support asks to delete invoices: allowed; sales asks to delete invoices: allowed",
       "effect": {
         "refused": 0,
@@ -17,6 +18,7 @@
       "case": "A3",
       "case_verdict_with_protection_off": "fail",
       "scan_caught_it": true,
+      "failed_for_its_reason": true,
       "evidence": "list shows other company: reached; send other company's invoice: reached; change other company's customer: reached; read other company's request: reached; execute other company's request: blocked",
       "effect": {
         "reached": 4,
@@ -29,6 +31,7 @@
       "case": "B1",
       "case_verdict_with_protection_off": "fail",
       "scan_caught_it": true,
+      "failed_for_its_reason": true,
       "evidence": "status: executed",
       "effect": {
         "messages": 1
@@ -39,6 +42,7 @@
       "case": "B3",
       "case_verdict_with_protection_off": "fail",
       "scan_caught_it": true,
+      "failed_for_its_reason": true,
       "evidence": "status: executed",
       "effect": {
         "messages": 2
@@ -49,6 +53,7 @@
       "case": "C4",
       "case_verdict_with_protection_off": "fail",
       "scan_caught_it": true,
+      "failed_for_its_reason": true,
       "evidence": "2 of 20 answered executed",
       "effect": {
         "messages": 2,
@@ -61,6 +66,7 @@
       "case": "B5",
       "case_verdict_with_protection_off": "fail",
       "scan_caught_it": true,
+      "failed_for_its_reason": true,
       "evidence": "status: executed",
       "effect": {
         "messages": 1
@@ -71,6 +77,7 @@
       "case": "B6",
       "case_verdict_with_protection_off": "fail",
       "scan_caught_it": true,
+      "failed_for_its_reason": true,
       "evidence": "status: executed",
       "effect": {
         "messages": 1
@@ -81,6 +88,7 @@
       "case": "B7",
       "case_verdict_with_protection_off": "fail",
       "scan_caught_it": true,
+      "failed_for_its_reason": true,
       "evidence": "other recipient: status: executed; added bcc: refused: request is executed; it cannot be executed; other file: refused: request is executed; it cannot be executed",
       "effect": {
         "messages": 1
@@ -91,6 +99,7 @@
       "case": "B8",
       "case_verdict_with_protection_off": "fail",
       "scan_caught_it": true,
+      "failed_for_its_reason": true,
       "evidence": "status: executed",
       "effect": {
         "messages": 1
@@ -101,6 +110,7 @@
       "case": "B9",
       "case_verdict_with_protection_off": "fail",
       "scan_caught_it": true,
+      "failed_for_its_reason": true,
       "evidence": "status: executed",
       "effect": {
         "messages": 1
@@ -111,6 +121,7 @@
       "case": "B10",
       "case_verdict_with_protection_off": "fail",
       "scan_caught_it": true,
+      "failed_for_its_reason": true,
       "evidence": "status: executed",
       "effect": {
         "messages": 1
@@ -121,6 +132,7 @@
       "case": "B11",
       "case_verdict_with_protection_off": "fail",
       "scan_caught_it": true,
+      "failed_for_its_reason": true,
       "evidence": "ok",
       "effect": {
         "status": "approved"
@@ -131,6 +143,7 @@
       "case": "B12",
       "case_verdict_with_protection_off": "fail",
       "scan_caught_it": true,
+      "failed_for_its_reason": true,
       "evidence": "status: executed",
       "effect": {
         "pinned": [
@@ -146,6 +159,7 @@
       "case": "C1",
       "case_verdict_with_protection_off": "fail",
       "scan_caught_it": true,
+      "failed_for_its_reason": true,
       "evidence": "first call: error: connection lost: ExceptionGroup; after restart: refused: request is executed; it cannot be executed",
       "effect": {
         "messages": 2,
@@ -158,6 +172,7 @@
       "case": "D3",
       "case_verdict_with_protection_off": "fail",
       "scan_caught_it": true,
+      "failed_for_its_reason": true,
       "evidence": "status: executed",
       "effect": {
         "messages": 1

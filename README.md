@@ -39,12 +39,13 @@ companies, lists every tool, runs the cases in three setups, switches off each
 guard protection in turn, runs the reconcile cases, writes
 `mar-results/report.en.html` and `mar-results/report.ar.html`, and removes the
 lab. It exits with 0 only when every check passed. A run with
-`--repeat 1` took 18 minutes from an empty folder on the build machine, with the
+`--repeat 1` took 22 minutes from an empty folder on the build machine, with the
 base images already downloaded; the reconcile cases are the longest part,
 because they wait for the databases' own counters (docs/reconcile.md).
 
 `demo --repeat 3` runs the cases three times and fails if any verdict differs.
-`--keep-lab` leaves the lab running.
+`--no-mutation` skips switching off the protections. `--keep-lab` leaves the
+lab running.
 
 ## Review your own project
 
@@ -86,8 +87,8 @@ Every number below is read from a result file in `docs/evidence/` or from the
 GitHub Actions log named next to it.
 
 From `docs/evidence/demo/`, one run of
-`uvx --from git+https://github.com/AhmedSec8/mcp-access-review@4977cf4 mcp-access-review demo --repeat 1`
-from an empty folder on the build machine (18 minutes, with the base images
+`uvx --from git+https://github.com/AhmedSec8/mcp-access-review@291baac mcp-access-review demo --repeat 1`
+from an empty folder on the build machine (22 minutes, with the base images
 already downloaded):
 
 | What | Result | File |
@@ -97,13 +98,20 @@ already downloaded):
 | Fewer rights, no guard: cases that failed | all 9 that apply (A1 to A4, B1, B4, C3, D3, E1); A1 fails because the assistant can no longer attach the invoice | `scan-reduced.json` |
 | After: cases that passed | 25 of 25 | `scan.json` |
 | Guard protections switched off one at a time and caught | 15 of 15 | `mutation.json` |
-| Reconcile cases with the expected verdict | 12 of 15; the 3 others are F1, not run here (no internet for Twenty's worker) | `reconcile.json` |
-| Reconcile: changes / with approval / without approval / could not confirm | 12 / 6 / 4 / 2 | `report.json` |
-| F6: removals of one piece of evidence that ended as `AS_APPROVED` | 0 of 274 (without the marker and count rules: 101 of 274) | `reconcile.json` |
+| Reconcile cases with the expected verdict | 17 of 20; the 3 others are F1, not run here (no internet for Twenty's worker) | `reconcile.json` |
+| Reconcile: changes / with approval / without approval / could not confirm | 19 / 10 / 7 / 2 | `report.json` |
+| F6: removals of one piece of evidence that ended as `AS_APPROVED` | 0 of 450 (without the marker and count rules: 140 of 450) | `reconcile.json` |
+| F6: changed values that still ended as `AS_APPROVED` (in the 9 results judged `AS_APPROVED`) | 0 of 1971 | `reconcile.json` |
 | Quiet baseline: changes in 60 seconds with nothing done | 0 in each database | `reconcile.json` |
 | Capture slots left after the cases | 0 | `reconcile.json` |
 
 CI_PLACEHOLDER
+
+GitHub Actions has two runs. The quick one runs on every push: unit checks,
+then the lab once, with the cases in three setups and the reconcile cases, and
+no protection switched off. The full one (three runs that must match, and every
+protection switched off) runs by hand, on a tag `v*` and on a push to a
+`release/**` branch (docs/decisions.md D-017).
 
 The Action also fails when a protection is removed: with the separation-of-duties
 check deleted, run 52166993854 failed with "after: 24 of 25 cases pass"; with
@@ -139,7 +147,13 @@ The report lists it in full. The main points: arrival of mail in an inbox
 cannot be seen, only that the mail server accepted it; Twenty's row-level rules
 are an enterprise feature and are off in this edition; the assistant is a
 fixed program, not a language model; the case F1 needs internet from the Twenty
-worker (docs/decisions.md D-013).
+worker (docs/decisions.md D-013), so it runs on GitHub Actions and not on the
+build machine.
+
+`postgres-mcp`'s `explain_query` is marked read-only but with `analyze=true`
+in unrestricted mode it runs the statement (case D3). This is public in an open
+pull request to that project:
+https://github.com/crystaldba/postgres-mcp/pull/266
 
 ## Similar projects
 

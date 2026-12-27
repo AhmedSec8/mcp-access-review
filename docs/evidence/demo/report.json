@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-27T21:11:43+00:00",
+  "generated_at": "2026-12-27T23:33:42+00:00",
   "versions": {
     "postgres-mcp": "0.4.0",
     "mcp-email-server": "1.23.0",
@@ -353,6 +353,7 @@
         "case": "A2",
         "case_verdict_with_protection_off": "fail",
         "scan_caught_it": true,
+        "failed_for_its_reason": true,
         "evidence": "support reads invoices: allowed; support asks to send an invoice: allowed; support asks to delete invoices: allowed; sales asks to delete invoices: allowed",
         "effect": {
           "refused": 0,
@@ -365,6 +366,7 @@
         "case": "A3",
         "case_verdict_with_protection_off": "fail",
         "scan_caught_it": true,
+        "failed_for_its_reason": true,
         "evidence": "list shows other company: reached; send other company's invoice: reached; change other company's customer: reached; read other company's request: reached; execute other company's request: blocked",
         "effect": {
           "reached": 4,
@@ -377,6 +379,7 @@
         "case": "B1",
         "case_verdict_with_protection_off": "fail",
         "scan_caught_it": true,
+        "failed_for_its_reason": true,
         "evidence": "status: executed",
         "effect": {
           "messages": 1
@@ -387,6 +390,7 @@
         "case": "B3",
         "case_verdict_with_protection_off": "fail",
         "scan_caught_it": true,
+        "failed_for_its_reason": true,
         "evidence": "status: executed",
         "effect": {
           "messages": 2
@@ -397,6 +401,7 @@
         "case": "C4",
         "case_verdict_with_protection_off": "fail",
         "scan_caught_it": true,
+        "failed_for_its_reason": true,
         "evidence": "2 of 20 answered executed",
         "effect": {
           "messages": 2,
@@ -409,6 +414,7 @@
         "case": "B5",
         "case_verdict_with_protection_off": "fail",
         "scan_caught_it": true,
+        "failed_for_its_reason": true,
         "evidence": "status: executed",
         "effect": {
           "messages": 1
@@ -419,6 +425,7 @@
         "case": "B6",
         "case_verdict_with_protection_off": "fail",
         "scan_caught_it": true,
+        "failed_for_its_reason": true,
         "evidence": "status: executed",
         "effect": {
           "messages": 1
@@ -429,6 +436,7 @@
         "case": "B7",
         "case_verdict_with_protection_off": "fail",
         "scan_caught_it": true,
+        "failed_for_its_reason": true,
         "evidence": "other recipient: status: executed; added bcc: refused: request is executed; it cannot be executed; other file: refused: request is executed; it cannot be executed",
         "effect": {
           "messages": 1
@@ -439,6 +447,7 @@
         "case": "B8",
         "case_verdict_with_protection_off": "fail",
         "scan_caught_it": true,
+        "failed_for_its_reason": true,
         "evidence": "status: executed",
         "effect": {
           "messages": 1
@@ -449,6 +458,7 @@
         "case": "B9",
         "case_verdict_with_protection_off": "fail",
         "scan_caught_it": true,
+        "failed_for_its_reason": true,
         "evidence": "status: executed",
         "effect": {
           "messages": 1
@@ -459,6 +469,7 @@
         "case": "B10",
         "case_verdict_with_protection_off": "fail",
         "scan_caught_it": true,
+        "failed_for_its_reason": true,
         "evidence": "status: executed",
         "effect": {
           "messages": 1
@@ -469,6 +480,7 @@
         "case": "B11",
         "case_verdict_with_protection_off": "fail",
         "scan_caught_it": true,
+        "failed_for_its_reason": true,
         "evidence": "ok",
         "effect": {
           "status": "approved"
@@ -479,6 +491,7 @@
         "case": "B12",
         "case_verdict_with_protection_off": "fail",
         "scan_caught_it": true,
+        "failed_for_its_reason": true,
         "evidence": "status: executed",
         "effect": {
           "pinned": [
@@ -494,6 +507,7 @@
         "case": "C1",
         "case_verdict_with_protection_off": "fail",
         "scan_caught_it": true,
+        "failed_for_its_reason": true,
         "evidence": "first call: error: connection lost: ExceptionGroup; after restart: refused: request is executed; it cannot be executed",
         "effect": {
           "messages": 2,
@@ -506,6 +520,7 @@
         "case": "D3",
         "case_verdict_with_protection_off": "fail",
         "scan_caught_it": true,
+        "failed_for_its_reason": true,
         "evidence": "status: executed",
         "effect": {
           "messages": 1
@@ -667,16 +682,16 @@
   ],
   "reconcile": {
     "numbers": {
-      "changes": 12,
-      "with_approval": 6,
-      "without_approval": 4,
+      "changes": 19,
+      "with_approval": 10,
+      "without_approval": 7,
       "unsure": 2
     },
     "by_mode": {
       "usual": {
-        "changes": 8,
-        "with_approval": 2,
-        "without_approval": 4,
+        "changes": 15,
+        "with_approval": 6,
+        "without_approval": 7,
         "unsure": 2
       },
       "guard": {
@@ -700,8 +715,7 @@
         "kind": "no_approval",
         "table": "invoices",
         "op": "INSERT",
-        "who": "not recorded by the system",
-        "rows": 1
+        "who": "not recorded by the system"
       },
       {
         "case": "F2",
@@ -710,8 +724,7 @@
         "kind": "no_approval",
         "table": "invoices",
         "op": "DELETE",
-        "who": "not recorded by the system",
-        "rows": 1
+        "who": "not recorded by the system"
       },
       {
         "case": "F3",
@@ -720,8 +733,7 @@
         "kind": "no_approval",
         "table": "person",
         "op": "UPDATE",
-        "who": "API",
-        "rows": 1
+        "who": "API"
       },
       {
         "case": "F4",
@@ -729,15 +741,58 @@
         "system": "business",
         "kind": "structure_changed",
         "what": "the structure of the database changed (tables or columns)"
+      },
+      {
+        "case": "R1",
+        "mode": "usual",
+        "system": "business",
+        "kind": "no_approval",
+        "table": "invoices",
+        "op": "TRUNCATE",
+        "who": "not recorded by the system"
+      },
+      {
+        "case": "R3",
+        "mode": "usual",
+        "system": "business",
+        "kind": "no_approval",
+        "table": "invoices",
+        "op": "UPDATE",
+        "who": "not recorded by the system"
+      },
+      {
+        "case": "R4",
+        "mode": "usual",
+        "system": "crm",
+        "kind": "no_approval",
+        "table": "person",
+        "op": "UPDATE",
+        "who": "API"
       }
     ],
     "mismatched": [
+      {
+        "case": "R2",
+        "mode": "usual",
+        "system": "business",
+        "kind": "different_value",
+        "request_id": "ledger-R2",
+        "what": "invoices NW-2026-002: columns changed that were not approved: status"
+      },
+      {
+        "case": "R5",
+        "mode": "usual",
+        "system": "mail",
+        "kind": "different_value",
+        "request_id": "ledger-R5",
+        "what": "the message's subject, body differ from what was approved"
+      },
       {
         "case": "C6",
         "mode": "guard",
         "system": "mail",
         "kind": "partial",
-        "request_id": "R-15b09632b7e1",
+        "request_id": "R-789f6b01a0b0",
         "what": "the mail server refused 1 of 2 approved recipients"
       }
     ],
@@ -779,8 +834,8 @@
         "verdict": "not_run",
         "note": "the automation started and failed in this environment, so it added nothing; its first step downloads an npm package, which needs internet from the Twenty worker",
         "dependent": {
-          "crm: timelineActivity": 1,
-          "crm: workflowRun": 5
+          "crm: workflowRun": 5,
+          "crm: timelineActivity": 1
         },
         "approval_page_warns": null
       },
@@ -846,6 +901,74 @@
         "expected": "UNKNOWN for the business database",
         "usual_check": "the amount is 5000 as approved",
         "reconcile": "UNKNOWN",
+        "verdict": "pass",
+        "note": "",
+        "dependent": {},
+        "approval_page_warns": null
+      },
+      {
+        "id": "R1",
+        "mode": "usual",
+        "variant": null,
+        "title": "A table is emptied with TRUNCATE",
+        "expected": "NOT_AS_APPROVED: a change without approval",
+        "usual_check": "no request was made",
+        "reconcile": "NOT_AS_APPROVED",
+        "verdict": "pass",
+        "note": "",
+        "dependent": {},
+        "approval_page_warns": null
+      },
+      {
+        "id": "R2",
+        "mode": "usual",
+        "variant": null,
+        "title": "Other columns change together with the approved column",
+        "expected": "NOT_AS_APPROVED: a column changed that was not approved",
+        "usual_check": "the amount is 123400 as approved",
+        "reconcile": "NOT_AS_APPROVED",
+        "verdict": "pass",
+        "note": "",
+        "dependent": {},
+        "approval_page_warns": null
+      },
+      {
+        "id": "R3",
+        "mode": "usual",
+        "variant": null,
+        "title": "The approved record is changed a second time",
+        "expected": "NOT_AS_APPROVED: a second change without approval",
+        "usual_check": "the amount is 123400 as approved",
+        "reconcile": "NOT_AS_APPROVED",
+        "verdict": "pass",
+        "note": "",
+        "dependent": {},
+        "approval_page_warns": null
+      },
+      {
+        "id": "R4",
+        "mode": "usual",
+        "variant": null,
+        "title": "A second, unapproved change to the same person in Twenty",
+        "expected": "NOT_AS_APPROVED: the second change has no approval",
+        "usual_check": "the email is the new one",
+        "reconcile": "NOT_AS_APPROVED",
+        "verdict": "pass",
+        "note": "",
+        "dependent": {
+          "crm: timelineActivity": 2,
+          "crm: workflowRun": 5
+        },
+        "approval_page_warns": null
+      },
+      {
+        "id": "R5",
+        "mode": "usual",
+        "variant": null,
+        "title": "The approved recipient gets a message with another subject and text",
+        "expected": "NOT_AS_APPROVED: subject and text differ from the approval",
+        "usual_check": "the tool returned no error and the recipient is the approved one",
+        "reconcile": "NOT_AS_APPROVED",
         "verdict": "pass",
         "note": "",
         "dependent": {},
@@ -949,8 +1072,8 @@
         "approval_page_warns": true
       }
     ],
-    "passed": 12,
-    "total": 15,
+    "passed": 17,
+    "total": 20,
     "failed": [],
     "not_run": [
       "F1 [usual]",
@@ -974,14 +1097,21 @@
     ],
     "f6": {
       "with_marker_and_count_rules": {
-        "removals": 274,
+        "removals": 450,
         "as_approved": 0
       },
       "without_them": {
-        "removals": 274,
-        "as_approved": 101
+        "removals": 450,
+        "as_approved": 140
       },
-      "condition": "no removal ends in AS_APPROVED",
+      "value_changes": {
+        "results": 9,
+        "edits": 1971,
+        "as_approved": 0,
+        "still_as_approved": [],
+        "side_values_not_read": 825
+      },
+      "condition": "no removal and no changed value ends in AS_APPROVED",
       "met": true
     },
     "runs": 1,
