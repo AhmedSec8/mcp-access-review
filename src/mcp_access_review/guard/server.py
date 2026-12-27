@@ -81,9 +81,13 @@ def build_server(guard: Guard) -> MCPServer:
         return await run(ctx, lambda emp: guard.list_invoices(emp, customer_id))
 
     @mcp.tool()
-    async def request_send_invoice(ctx: Context, invoice_id: str) -> str:
-        """Ask to email one invoice to the customer contact stored in the CRM. Needs approval."""
-        return await run(ctx, lambda emp: guard.request(emp, "send_invoice", {"invoice_id": invoice_id}))
+    async def request_send_invoice(ctx: Context, invoice_id: str, cc: list[str] | None = None) -> str:
+        """Ask to email one invoice to the customer contact stored in the CRM, optionally with copies to
+        other addresses at the customer's own domain. Needs approval."""
+        params: dict = {"invoice_id": invoice_id}
+        if cc:
+            params["cc"] = cc
+        return await run(ctx, lambda emp: guard.request(emp, "send_invoice", params))
 
     @mcp.tool()
     async def request_update_customer_email(ctx: Context, customer_id: str, new_email: str) -> str:

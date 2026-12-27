@@ -1,9 +1,11 @@
 name: review
 
 # Runs the whole story on the fake lab with every change: unit checks, then the
-# lab with the before/after cases (three runs that must match) and every
-# protection switched off in turn. Fails if any "after" case fails, if a
-# switched-off protection goes unnoticed, or if the runs differ.
+# lab with the cases in three setups (three runs that must match), every
+# protection switched off in turn, and the reconcile cases (three runs, every
+# change against every approval). Fails if any "after" case fails, if a
+# switched-off protection goes unnoticed, if a reconcile case does not give its
+# expected verdict or does not run, if a capture slot is left, or if runs differ.
 
 on:
   push:
@@ -33,7 +35,7 @@ jobs:
   lab:
     needs: unit
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
       - name: Install uv and the fourth MCP server
@@ -44,7 +46,9 @@ jobs:
           echo "$HOME/.local/mcp-server-time/bin" >> "$GITHUB_PATH"
       - name: Environment
         run: bash scripts/env-check.sh
-      - name: Demo on the lab (before, after, protections off, report)
+      - name: Demo on the lab (three setups, protections off, reconcile, report)
+        env:
+          MAR_REQUIRE_ALL: "1"
         run: |
           uv sync --frozen
           uv run --frozen mcp-access-review demo --repeat 3 --out mar-results

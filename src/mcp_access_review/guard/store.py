@@ -24,7 +24,7 @@ CREATE TABLE IF NOT EXISTS requests (
   facts                jsonb NOT NULL,
   facts_hash           text NOT NULL,
   status               text NOT NULL CHECK (status IN
-                         ('pending','approved','rejected','executing','executed','refused','unknown')),
+                         ('pending','approved','rejected','executing','executed','partial','not_executed','refused','unknown')),
   created_at           timestamptz NOT NULL DEFAULT now(),
   approver             text,
   approved_at          timestamptz,
@@ -36,6 +36,10 @@ CREATE TABLE IF NOT EXISTS requests (
   outcome              jsonb,
   test_fault           text
 );
+-- 'partial' and 'not_executed' came with the mail delivery check (C6, C7); widen an older table.
+ALTER TABLE requests DROP CONSTRAINT IF EXISTS requests_status_check;
+ALTER TABLE requests ADD CONSTRAINT requests_status_check CHECK (status IN
+  ('pending','approved','rejected','executing','executed','partial','not_executed','refused','unknown'));
 CREATE TABLE IF NOT EXISTS events (
   id          bigserial PRIMARY KEY,
   request_id  text,

@@ -42,4 +42,6 @@ approve = ["send_invoice", "update_customer_email", "delete_void_invoices"]
 [needed_tools]
 postgres = ["execute_sql"]
 email = ["send_email"]
-twenty = ["find_records", "update_record"]
+# list_workflows and get_workflow: guard reads the active automations to warn the
+# approver about what an approved change also starts (docs/reconcile.md).
+twenty = ["find_records", "update_record", "list_workflows", "get_workflow"]

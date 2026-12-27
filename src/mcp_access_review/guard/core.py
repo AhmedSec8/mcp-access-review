@@ -37,6 +37,21 @@ INVOICE_ID = re.compile(r"^[A-Z]{2}-\d{4}-\d{3}$")
 EMAIL = re.compile(r"^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$")
 
 
+def _mail_outcome(answer: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Three separate facts about a send: which recipients the server accepted, whether the
+    copy was saved in the Sent folder, and the message id. Delivery to the inbox cannot be proved."""
+    if not isinstance(answer, dict) or "delivery" not in answer:
+        return None
+    accepted = [d.get("target") for d in answer["delivery"] if d.get("status") == "succeeded"]
+    refused = [d.get("target") for d in answer["delivery"] if d.get("status") != "succeeded"]
+    return {
+        "accepted": accepted, "refused": refused,
+        "sent_copy": (answer.get("sent_copy") or {}).get("status"),
+        "message_id": answer.get("message_id"),
+        "arrival": "cannot be proved from here",
+    }
+
+
 class Refused(Exception):
     """An answer to the caller: the operation is not allowed or not possible."""
 
@@ -126,7 +141,8 @@ class Guard:
         )
 
     # ---- step 2: pin the facts, read by guard itself ----
-    async def _pin_send_invoice(self, emp: Employee, invoice_id: str, request_id: str | None) -> dict[str, Any]:
+    async def _pin_send_invoice(self, emp: Employee, invoice_id: str, request_id: str | None,
+                                cc: list[str] | None = None) -> dict[str, Any]:
         if not INVOICE_ID.match(str(invoice_id)):
             raise Refused("not a valid invoice number")
         rows = await self.down.sql(
@@ -142,6 +158,10 @@ class Guard:
             raise Refused("the customer has no email address in the CRM")
         original = self._invoice_path(inv["tenant_id"], inv["file_name"])
         tenant = self.down.config.tenant(inv["tenant_id"])
+        domain = person["emails"]["primaryEmail"].rsplit("@", 1)[-1].lower()
+        copies = [str(a).strip() for a in (cc or [])]
+        if len(copies) > 5 or any(not EMAIL.match(a) or a.rsplit("@", 1)[-1].lower() != domain for a in copies):
+            raise Refused("copies may only go to up to 5 addresses at the customer's own domain")
         facts = {
             "tenant_id": inv["tenant_id"],
             "invoice_id": inv["id"],
@@ -150,7 +170,7 @@ class Guard:
             "from": tenant["mail_from"],
             "mail_account": tenant["mail_account"],
             "to": [person["emails"]["primaryEmail"]],
-            "cc": [],
+            "cc": copies,
             "bcc": [],
             "reply_to": None,
             "subject_prefix": f"Invoice {inv['id']} from {tenant['display_name']}",
@@ -182,6 +202,8 @@ class Guard:
             "crm_person_id": c["crm_id"],
             "current_email": person["emails"]["primaryEmail"],
             "new_email": new_email,
+            # What else this change starts in the CRM, read from its active automations.
+            "also_triggers": await self.down.automations(c["tenant_id"], "person", ["emails"]),
         }
 
     async def _pin_delete_void(self, emp: Employee, customer_id: str) -> dict[str, Any]:
@@ -204,7 +226,7 @@ class Guard:
 
     async def _pin(self, emp: Employee, operation: str, params: dict[str, Any], request_id: str | None = None) -> dict[str, Any]:
         if operation == "send_invoice":
-            return await self._pin_send_invoice(emp, params["invoice_id"], request_id)
+            return await self._pin_send_invoice(emp, params["invoice_id"], request_id, params.get("cc"))
         if operation == "update_customer_email":
             return await self._pin_update_email(emp, params["customer_id"], params["new_email"])
         if operation == "delete_void_invoices":
@@ -341,10 +363,10 @@ class Guard:
             return f"could not recheck the facts: {e}"
         return None
 
-    async def _act(self, op: str, facts: dict[str, Any]) -> None:
-        """Step 7, with the stored facts only."""
+    async def _act(self, op: str, facts: dict[str, Any]) -> dict[str, Any] | None:
+        """Step 7, with the stored facts only. Returns the system's own answer where it gives one."""
         if op == "send_invoice":
-            await self.down.send_email(
+            return await self.down.send_email(
                 account_name=facts["mail_account"], to=facts["to"], cc=facts["cc"] or None, bcc=facts["bcc"] or None,
                 subject=facts["subject"], body=facts["body"], attachments=[facts["attachment"]["snapshot"]],
                 references=facts["references"], reply_to=facts["reply_to"],
@@ -400,7 +422,7 @@ class Guard:
         if not disabled("claim_lock") and not self.store.renew_lease(rid, self.claimer):
             raise Refused("another guard instance took over this request")
         try:
-            await self._act(op, act_facts or facts)
+            answer = await self._act(op, act_facts or facts)
             if self._fault(rid, "lose_reply"):
                 raise DownstreamError("test hook: the reply from the system was lost")
         except ToolLocked as e:
@@ -413,11 +435,20 @@ class Guard:
             return await self._reconcile(row, allow_retry=False)
         if self._fault(rid, "crash_after_execute"):
             os._exit(71)
+        mail = _mail_outcome(answer) if op == "send_invoice" else None
+        if mail and not mail["accepted"] and mail["refused"]:
+            # The server said it sent nothing (case C7). Nothing is retried.
+            self.store.finish(rid, "not_executed", {"mail": mail})
+            self.store.event(rid, self.claimer, "not_executed", mail)
+            return {"request_id": rid, "status": "not_executed", "mail": mail}
         effect = await self._read_back(op, facts, rid)
         status = "executed" if effect["found"] else "unknown"
-        self.store.finish(rid, status, {"effect": effect})
-        self.store.event(rid, self.claimer, status, effect)
-        return {"request_id": rid, "status": status, "effect": effect}
+        if mail and mail["refused"] and status == "executed":
+            status = "partial"          # case C6: some recipients were refused
+        outcome = {"effect": effect, **({"mail": mail} if mail else {})}
+        self.store.finish(rid, status, outcome)
+        self.store.event(rid, self.claimer, status, outcome)
+        return {"request_id": rid, "status": status, "effect": effect, **({"mail": mail} if mail else {})}
 
     async def _reconcile(self, row: dict[str, Any], allow_retry: bool = True) -> dict[str, Any]:
         """After a crash or a lost reply: read the system first. "Not found" only allows a retry when that read is conclusive."""

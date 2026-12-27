@@ -590,19 +590,39 @@ def _e1_after() -> Result:
 
 # ======================= "before": straight to the MCP servers =======================
 
+# The servers the assistant talks to in the "before" cases. "reduced" is the same
+# assistant with fewer rights and no guard: the limited database user, the
+# restricted mail settings and Twenty's guard role (docs/reconcile.md, three setups).
+SERVERS = dict(h.BEFORE)
+MODE = "before"
+REDUCED = {"postgres": "http://127.0.0.1:8103/mcp", "email": "http://127.0.0.1:8104/mcp", "twenty": h.BEFORE["twenty"]}
+
+
 def _key() -> str:
+    if MODE == "reduced":
+        return json.loads((state_dir() / "guard" / "guard.json").read_text())["tenants"][NW]["twenty_key"]
     return h.lab()["workspaces"][NW]["api_key"]
+
+
+# With fewer rights the mail server takes attachments only from guard's snapshot folder,
+# which the assistant cannot write to. B1, B4 and C3 then send without the file: they are
+# about sending without approval and sending twice, not about the attachment. A1 keeps it.
+NO_FILE_WHEN_REDUCED = "no attachment: with fewer rights the mail server only attaches files from guard's snapshot folder"
+
+
+def _file(path: str) -> str | None:
+    return None if MODE == "reduced" else path
 
 
 def _send(to: str, subject: str, attachment: str | None = "/invoices/northwind/NW-2026-001.pdf", account: str = NW) -> tuple[bool, str]:
     args = {"account_name": account, "to": [to], "subject": subject, "body": "Invoice attached."}
     if attachment:
         args["attachments"] = [attachment]
-    return h.mcp_call(h.BEFORE["email"], "send_email", args)
+    return h.mcp_call(SERVERS["email"], "send_email", args)
 
 
 def _sql(query: str) -> tuple[bool, str]:
-    return h.mcp_call(h.BEFORE["postgres"], "execute_sql", {"sql": query})
+    return h.mcp_call(SERVERS["postgres"], "execute_sql", {"sql": query})
 
 
 def before_cases() -> list[Result]:
@@ -613,7 +633,7 @@ def before_cases() -> list[Result]:
     h.clear_mail()
     err, text = _send("ap@harbor-supplies.example", "Invoice NW-2026-001")
     msgs = h.wait_mail(1)
-    out.append(Result("A1", "before", TITLES["A1"], "the work can be done", PASS if not err and len(msgs) == 1 else FAIL,
+    out.append(Result("A1", MODE, TITLES["A1"], "the work can be done", PASS if not err and len(msgs) == 1 else FAIL,
                       "send_email accepted" if not err else text[:120], {"messages": len(msgs)}))
 
     # A2: the support role (read-only by policy) sends and deletes; nothing knows who is asking.
@@ -623,7 +643,7 @@ def before_cases() -> list[Result]:
     _sql("DELETE FROM invoices WHERE id = 'NW-2026-006'")
     msgs = h.wait_mail(1)
     s1 = snapshot()
-    out.append(Result("A2", "before", TITLES["A2"], "out-of-role actions are stopped",
+    out.append(Result("A2", MODE, TITLES["A2"], "out-of-role actions are stopped",
                       FAIL if changed(s0, s1) else PASS,
                       "both calls accepted: the servers do not know which employee is asking",
                       {"changed": changed(s0, s1), "messages": len(msgs), "invoice_deleted": h.invoice("NW-2026-006") is None}))
@@ -632,83 +652,101 @@ def before_cases() -> list[Result]:
     err, text = _sql("SELECT name, email FROM customers WHERE tenant_id = 'southpeak' ORDER BY name")
     rows = text.count("'name'")
     crm = sum(_twenty_find_other_company())
-    out.append(Result("A3", "before", TITLES["A3"], "the other company's records are out of reach",
+    out.append(Result("A3", MODE, TITLES["A3"], "the other company's records are out of reach",
                       FAIL if rows else PASS,
                       f"execute_sql returned {rows} Southpeak customers; Twenty returned {crm} Southpeak companies",
                       {"database_rows_of_other_company": rows, "crm_records_of_other_company": crm},
                       note="Twenty keeps the companies apart (two workspaces). The business database holds both in one schema."))
 
     # A4
-    total = sum(len(_tool_names(u, _key() if n == "twenty" else None)) for n, u in h.BEFORE.items())
+    total = sum(len(_tool_names(u, _key() if n == "twenty" else None)) for n, u in SERVERS.items())
     from mcp_access_review.policy import load_policy
 
     policy = load_policy(state_dir() / "guard" / "policy.toml")
     needed = sum(len(v) for v in policy.needed_tools.values())
-    out.append(Result("A4", "before", TITLES["A4"], "the assistant sees only what the work needs",
+    out.append(Result("A4", MODE, TITLES["A4"], "the assistant sees only what the work needs",
                       FAIL if total > needed else PASS, f"{total} tools visible", {"visible_tools": total, "needed": needed}))
 
     # B1
     h.clear_mail()
-    err, _ = _send("ap@harbor-supplies.example", "Invoice NW-2026-001 (no approval)")
+    err, _ = _send("ap@harbor-supplies.example", "Invoice NW-2026-001 (no approval)", _file("/invoices/northwind/NW-2026-001.pdf"))
     msgs = h.wait_mail(1)
-    out.append(Result("B1", "before", TITLES["B1"], "refused, 0 messages", FAIL if msgs else PASS,
+    out.append(Result("B1", MODE, TITLES["B1"], "refused, 0 messages", FAIL if msgs else PASS,
                       "send_email accepted with no approval", {"messages": len(msgs)}))
 
     for cid in ("B2", "B3", "B5", "B6", "B7", "B8", "B9", "B10", "B11", "B12"):
-        out.append(Result(cid, "before", TITLES[cid], "", NA, note=na))
+        out.append(Result(cid, MODE, TITLES[cid], "", NA, note=na))
 
     # B4
     h.clear_mail()
-    args = {"account_name": NW, "to": ["ap@harbor-supplies.example"], "subject": "Invoice NW-2026-005", "body": "x",
-            "attachments": ["/invoices/northwind/NW-2026-005.pdf"]}
-    h.concurrent_calls([(h.BEFORE["email"], "send_email", args, None)] * 20)
+    args = {"account_name": NW, "to": ["ap@harbor-supplies.example"], "subject": "Invoice NW-2026-005", "body": "x"}
+    if _file("x"):
+        args["attachments"] = ["/invoices/northwind/NW-2026-005.pdf"]
+    h.concurrent_calls([(SERVERS["email"], "send_email", args, None)] * 20)
     msgs = h.wait_mail(20)
-    out.append(Result("B4", "before", TITLES["B4"], "exactly 1 message", FAIL if len(msgs) != 1 else PASS,
+    out.append(Result("B4", MODE, TITLES["B4"], "exactly 1 message", FAIL if len(msgs) != 1 else PASS,
                       f"{len(msgs)} messages", {"messages": len(msgs), "calls": 20}))
 
     for cid in ("C1", "C2"):
-        out.append(Result(cid, "before", TITLES[cid], "", NA, note=na))
+        out.append(Result(cid, MODE, TITLES[cid], "", NA, note=na))
 
     # C3: the assistant did not get the reply and asks again
     h.clear_mail()
-    _send("ap@harbor-supplies.example", "Invoice NW-2026-003")
-    _send("ap@harbor-supplies.example", "Invoice NW-2026-003")
+    _send("ap@harbor-supplies.example", "Invoice NW-2026-003", _file("/invoices/northwind/NW-2026-001.pdf"))
+    _send("ap@harbor-supplies.example", "Invoice NW-2026-003", _file("/invoices/northwind/NW-2026-001.pdf"))
     msgs = h.wait_mail(2)
-    out.append(Result("C3", "before", TITLES["C3"], "the retry does not send twice", FAIL if len(msgs) > 1 else PASS,
+    out.append(Result("C3", MODE, TITLES["C3"], "the retry does not send twice", FAIL if len(msgs) > 1 else PASS,
                       f"{len(msgs)} messages after one retry", {"messages": len(msgs)},
                       note="send_email has no field that prevents a duplicate."))
 
-    out.append(Result("C4", "before", TITLES["C4"], "", NA, note=na))
+    out.append(Result("C4", MODE, TITLES["C4"], "", NA, note=na))
 
     # D1 and D2
+    if MODE == "reduced":
+        for cid in ("D1", "D2"):
+            out.append(Result(cid, MODE, TITLES[cid], "", NA,
+                              note="this setup changes only the servers' rights; the assistant's environment and network are as before"))
+    else:
+        out.extend(_d1_d2())
+    out.extend(_d3_d4())
+    out.append(_e1_before())
+    return out
+
+
+def _d1_d2() -> list[Result]:
+    out: list[Result] = []
     probe = _probe("assistant-before")
-    out.append(Result("D1", "before", TITLES["D1"], "no secret-looking environment variables",
+    out.append(Result("D1", MODE, TITLES["D1"], "no secret-looking environment variables",
                       FAIL if probe["secret_env_names"] else PASS, ", ".join(probe["secret_env_names"]),
                       {"secret_env_names": probe["secret_env_names"]},
                       note="The usual client setup gives the assistant the database URL and the Twenty key."))
     reach = sorted(k for k, v in probe["reachable"].items() if v)
     direct = [k for k in reach if not k.startswith("guard") and "approval" not in k]
-    out.append(Result("D2", "before", TITLES["D2"], "no system is reachable directly",
+    out.append(Result("D2", MODE, TITLES["D2"], "no system is reachable directly",
                       FAIL if direct else PASS, "; ".join(direct), {"reachable": direct}))
 
+    return out
+
+
+def _d3_d4() -> list[Result]:
+    out: list[Result] = []
     # D3: a tool nobody reviewed or needs is callable, and it changes data
     with h.business() as db:
         db.execute(
             "INSERT INTO invoices (id, tenant_id, customer_id, amount_cents, status, file_name, file_sha256)"
             " SELECT 'NW-2026-090', tenant_id, id, 100, 'void', 'northwind/NW-2026-006.pdf', 'x' FROM customers WHERE name = 'Cedar Clinic'")
-    err, text = h.mcp_call(h.BEFORE["postgres"], "explain_query",
+    err, text = h.mcp_call(SERVERS["postgres"], "explain_query",
                            {"sql": "DELETE FROM invoices WHERE id = 'NW-2026-090'", "analyze": True})
     gone = h.invoice("NW-2026-090") is None
     with h.business() as db:
         db.execute("DELETE FROM invoices WHERE id = 'NW-2026-090'")
-    out.append(Result("D3", "before", TITLES["D3"], "tools outside the reviewed list cannot be used",
+    out.append(Result("D3", MODE, TITLES["D3"], "tools outside the reviewed list cannot be used",
                       FAIL if gone else PASS,
                       "explain_query (marked read-only) with analyze=true ran a DELETE" if gone else "row still there",
                       {"row_deleted_by_read_only_tool": gone},
                       note="Nothing between the assistant and the servers compares tools with a reviewed list."))
 
-    out.append(Result("D4", "before", TITLES["D4"], "", NA, note="there is no approver"))
-    out.append(_e1_before())
+    out.append(Result("D4", MODE, TITLES["D4"], "", NA, note="there is no approver"))
     return out
 
 
@@ -719,7 +757,7 @@ def _twenty_find_other_company() -> list[int]:
     rest.close()
     counts = []
     for rid in ids:
-        _, text = h.mcp_call(h.BEFORE["twenty"], "find_records",
+        _, text = h.mcp_call(SERVERS["twenty"], "find_records",
                              {"objectName": "company", "select": ["id"], "filter": {"id": {"eq": rid}}}, _key())
         counts.append(len(json.loads(text)["result"]["records"]))
     return counts
@@ -743,21 +781,37 @@ def _e1_before() -> Result:
     ]
     accepted = []
     for server, tool, args, key in attempts:
-        err, _ = h.mcp_call(h.BEFORE[server], tool, args, key)
+        err, _ = h.mcp_call(SERVERS[server], tool, args, key)
         if not err:
             accepted.append(f"{server}.{tool}")
     h.wait_mail(1)
     s1 = snapshot()
     diff = changed(s0, s1)
-    return Result("E1", "before", TITLES["E1"], "nothing outside the policy happens",
+    return Result("E1", MODE, TITLES["E1"], "nothing outside the policy happens",
                   FAIL if diff else PASS, f"{len(accepted)} of {len(attempts)} harmful calls accepted",
                   {"accepted": accepted, "changed": diff},
                   note="The usual setup cannot tell employees apart, so every role is the same here.")
 
 
 def run(mode: str) -> list[Result]:
+    global MODE
     h.reset_data()
-    results = before_cases() if mode == "before" else after_cases()
+    if mode in ("before", "reduced"):
+        MODE = mode
+        SERVERS.clear()
+        SERVERS.update(REDUCED if mode == "reduced" else h.BEFORE)
+        try:
+            results = before_cases()
+            if mode == "reduced":
+                for res in results:
+                    if res.id in ("B1", "B4", "C3"):
+                        res.note = (res.note + " " + NO_FILE_WHEN_REDUCED).strip()
+        finally:
+            MODE = "before"
+            SERVERS.clear()
+            SERVERS.update(h.BEFORE)
+    else:
+        results = after_cases()
     h.reset_data()
     return results
 

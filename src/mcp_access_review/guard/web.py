@@ -57,16 +57,16 @@ FIELD_LABELS = {
     "en": {"to": "To", "cc": "Cc", "bcc": "Bcc", "reply_to": "Reply-To", "from": "From", "subject": "Subject",
            "body": "Body", "attachment": "Attachment", "customer": "Customer", "invoice_id": "Invoice",
            "current_email": "Current email", "new_email": "New email", "invoice_ids": "Records to delete",
-           "condition": "Condition", "tenant_id": "Company"},
+           "condition": "Condition", "tenant_id": "Company", "also_triggers": "This change also starts"},
     "ar": {"to": "إلى", "cc": "نسخة", "bcc": "نسخة مخفية", "reply_to": "الرد إلى", "from": "من", "subject": "الموضوع",
            "body": "النص", "attachment": "المرفق", "customer": "العميل", "invoice_id": "الفاتورة",
            "current_email": "البريد الحالي", "new_email": "البريد الجديد", "invoice_ids": "السجلات التي ستُحذف",
-           "condition": "الشرط", "tenant_id": "الشركة"},
+           "condition": "الشرط", "tenant_id": "الشركة", "also_triggers": "هذا التعديل يشغّل أيضًا"},
 }
 # Every field that changes the result is shown. Internal ids are left out of the table only.
 SHOWN = {
     "send_invoice": ["from", "to", "cc", "bcc", "reply_to", "subject", "body", "attachment", "customer", "invoice_id"],
-    "update_customer_email": ["customer", "current_email", "new_email"],
+    "update_customer_email": ["customer", "current_email", "new_email", "also_triggers"],
     "delete_void_invoices": ["customer", "condition", "invoice_ids"],
 }
 

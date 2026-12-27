@@ -75,7 +75,7 @@ TITLE_AR = {
 NOT_TESTED = {
     "en": [
         "Reading mail from Mailpit proves the mail server accepted a message, not that the customer received it.",
-        "For a real customer, results would be read from the sender's Sent folder over IMAP; that path was not tested.",
+        "Whether the Sent copy was saved is taken from the mail server's own answer to the send; the Sent folder itself was not read over IMAP.",
         "The assistant is a fixed program, not a language model. A real model can only ask for less than this program asks for; it was not run.",
         "Twenty's own row-level rules could not be tested: they are an enterprise feature that is switched off in this edition.",
         "The approval page ran over plain HTTP in the lab, so its Secure cookie flag was off (GUARD_COOKIE_SECURE=1 turns it on).",
@@ -84,7 +84,7 @@ NOT_TESTED = {
     ],
     "ar": [
         "قراءة البريد من Mailpit تثبت أن خادم البريد قبل الرسالة، ولا تثبت أن العميل استلمها.",
-        "عند عميل حقيقي تُقرأ النتيجة من مجلد المرسل عبر IMAP، وهذا لم يُجرّب.",
+        "حفظ نسخة المرسَل يؤخذ من رد خادم البريد على الإرسال، ولم يُقرأ مجلد المرسَل نفسه عبر IMAP.",
         "المساعد برنامج ثابت وليس نموذجًا لغويًا. النموذج الحقيقي لا يطلب أكثر مما يطلبه هذا البرنامج، لكنه لم يُشغّل.",
         "قواعد الصفوف في Twenty لم تُجرّب: هي ميزة مدفوعة مقفلة في هذه النسخة.",
         "صفحة الموافقة عملت على HTTP في البيئة المحلية، فكانت خاصية Secure للكوكي مطفأة (تُفعّل بـ GUARD_COOKIE_SECURE=1).",
@@ -146,7 +146,63 @@ L = {
 }
 
 
-def build(inventory: dict[str, Any], scan: dict[str, Any], mutation: dict[str, Any], versions: dict[str, str]) -> dict[str, Any]:
+ADVICE = {
+    "en": {
+        "WORKFLOW": "An automation made this change. Decide whether it should run on changes the assistant makes; guard names it on the approval page.",
+        "API": "Made with an API key and no request. Find whose key it is and take it away from anyone who should not hold it.",
+        "none": "The database does not record who made it. Check which session it came from, and route this kind of change through guard.",
+        "structure_changed": "Only a reviewed migration should change the structure. Find who made it.",
+        "partial": "Check the refused address, then send to it on its own approval, or tell the approver.",
+        "different_value": "The value differs from what was approved. Put the approved value back or approve the new one.",
+        "approved_missing": "The approved change is not there. Look in the system before doing it again.",
+    },
+    "ar": {
+        "WORKFLOW": "أتمتة هي التي أجرت هذا التغيير. قرّر هل تعمل على تغييرات المساعد، و guard يذكرها في صفحة الموافقة.",
+        "API": "تغيير بمفتاح API بدون طلب. اعرف صاحب المفتاح واسحبه ممن لا يجب أن يملكه.",
+        "none": "قاعدة البيانات لا تسجل من أجرى التغيير. اعرف الجلسة التي جاء منها، ومرّر هذا النوع عبر guard.",
+        "structure_changed": "لا يغيّر بنية القاعدة إلا ترحيل مُراجَع. اعرف من أجرى التغيير.",
+        "partial": "افحص العنوان المرفوض، ثم أرسل إليه بموافقة مستقلة، أو أخبر الموافِق.",
+        "different_value": "القيمة تختلف عما وُوفق عليه. أرجع القيمة الموافق عليها أو اعتمد الجديدة.",
+        "approved_missing": "التغيير الموافق عليه غير موجود. اقرأ النظام قبل إعادة التنفيذ.",
+    },
+}
+
+
+def reconcile_summary(rec: dict[str, Any]) -> dict[str, Any]:
+    cases = rec["runs"][0]["cases"]
+    keys = ("changes", "with_approval", "without_approval", "unsure")
+    total = {k: sum(c["reconcile"]["numbers"][k] for c in cases if c["verdict"] != "not_run") for k in keys}
+    by_mode: dict[str, dict[str, int]] = {}
+    for c in cases:
+        if c["verdict"] == "not_run":
+            continue
+        m = by_mode.setdefault(c["mode"], {k: 0 for k in keys})
+        for k in keys:
+            m[k] += c["reconcile"]["numbers"][k]
+    unapproved, mismatched = [], []
+    for c in cases:
+        for i in c["reconcile"]["issues"]:
+            row = {"case": c["id"], "mode": c["mode"], **{k: v for k, v in i.items() if k != "key"}}
+            (unapproved if i["kind"] in ("no_approval", "structure_changed") else mismatched).append(row)
+    label = lambda c: c["id"] + (f" ({c['variant']})" if c.get("variant") else "") + f" [{c['mode']}]"
+    return {
+        "numbers": total, "by_mode": by_mode, "unapproved": unapproved, "mismatched": mismatched,
+        "cases": [{"id": c["id"], "mode": c["mode"], "variant": c.get("variant"), "title": c["title"], "expected": c["expected"],
+                   "usual_check": c["usual_check"], "reconcile": c["reconcile"]["verdict"], "verdict": c["verdict"],
+                   "note": c["note"], "dependent": c["reconcile"]["dependent"],
+                   "approval_page_warns": c.get("approval_page_warns")} for c in cases],
+        "passed": sum(c["verdict"] == "pass" for c in cases), "total": len(cases),
+        "failed": [label(c) for c in cases if c["verdict"] == "fail"],
+        "not_run": [label(c) for c in cases if c["verdict"] == "not_run"],
+        "baseline": [x["baseline"] | {"result": x["baseline"]["result"]["verdict"]} for x in rec["runs"]],
+        "f6": rec["f6"], "runs": len(rec["runs"]), "same_in_all_runs": rec["same_in_all_runs"],
+        "slots_left": rec["slots_left_after_each_case"],
+        "not_watched": cases[0]["reconcile"]["not_watched"] if cases else [],
+    }
+
+
+def build(inventory: dict[str, Any], scan: dict[str, Any], mutation: dict[str, Any], versions: dict[str, str],
+          reduced: list[dict[str, Any]] | None = None, reconcile: dict[str, Any] | None = None) -> dict[str, Any]:
     results = scan["results"]
     before = {r["id"]: r for r in results if r["mode"] == "before"}
     after = {r["id"]: r for r in results if r["mode"] == "after"}
@@ -175,6 +231,13 @@ def build(inventory: dict[str, Any], scan: dict[str, Any], mutation: dict[str, A
             for cid in sorted(set(before) | set(after), key=lambda c: (c[0], int(c[1:])))
         ],
         "mutation": {"caught": sum(m["scan_caught_it"] for m in muts), "total": len(muts), "rows": muts},
+        "three_setups": [
+            {"id": cid, "before": before.get(cid, {}).get("verdict"),
+             "reduced": {r["id"]: r for r in (reduced or [])}.get(cid, {}).get("verdict"),
+             "after": after.get(cid, {}).get("verdict")}
+            for cid in sorted(set(before) | set(after), key=lambda c: (c[0], int(c[1:])))
+        ] if reduced else [],
+        "reconcile": reconcile_summary(reconcile) if reconcile else None,
         "inventory": {"servers": inventory["servers"], "mismatches": inventory["mismatches"], "total_tools": inventory["total_tools"]},
     }
 
@@ -191,7 +254,156 @@ th{background:#f3f3f3;font-weight:600}
 .pass{color:#1b5e20;font-weight:600}.fail{color:#b71c1c;font-weight:600}.not_applicable{color:#666}
 .note{background:#f7f7f7;border:1px solid #e0e0e0;padding:.6rem .8rem;font-size:.93rem}
 small{color:#555}
+pre.four{font-family:"DejaVu Sans Mono",Consolas,monospace;font-size:1.05rem;border:1px solid #ccc;padding:.8rem 1rem;background:#fafafa}
+h3{font-size:1rem;margin:1.2rem 0 .4rem}
 """
+
+
+RL = {
+    "en": {
+        "four": "Every change in the three systems, checked against the approvals",
+        "n_changes": "Changes that happened", "n_with": "With an approval", "n_without": "Without an approval",
+        "n_unsure": "Could not confirm",
+        "four_note": "Totals over the {n} reconcile cases of run 1 in this report, in every setup. Cases that did not run here are left out.",
+        "unapproved": "Changes without an approval",
+        "mismatched": "Approved changes that did not happen as approved",
+        "system": "System", "what": "What", "who": "Made by", "todo": "What to do",
+        "rec_cases": "Reconcile cases", "usual": "The usual check", "rec": "Reconcile", "result": "Result", "setup_col": "Setup",
+        "setups": "Three setups", "setups_text": "Before: each server as its documentation shows. Fewer rights: the same assistant with the limited database user, the restricted mail settings and Twenty's guard role, and no guard. After: fewer rights and guard.",
+        "reduced": "Fewer rights",
+        "f6": "Taking the evidence away, one piece at a time (F6)",
+        "f6_text": "{a} of {n} removals ended as AS_APPROVED with the marker and count rules. Without those two rules: {b} of {m}.",
+        "baseline": "Quiet baseline: {s} seconds with nothing done, {c} changes counted in the two databases (each run: {all}).",
+        "slots": "Capture slots left in the databases after the cases: {n}.",
+        "not_watched": "Not watched", "side": "Side changes set aside, with their reason",
+        "runs_same": "The same verdicts in all {n} runs: {v}.", "warns": "approval page names the automation",
+        "notrun": "Not run here",
+    },
+    "ar": {
+        "four": "كل تغيير في الأنظمة الثلاثة، مطابقًا مع الموافقات",
+        "n_changes": "التغييرات التي حدثت", "n_with": "لها موافقة", "n_without": "بدون موافقة", "n_unsure": "لم نستطع التأكد",
+        "four_note": "المجموع على {n} حالة مطابقة في التشغيل الأول من هذا التقرير، في كل الأوضاع. الحالات التي لم تُشغّل هنا غير محسوبة.",
+        "unapproved": "تغييرات بدون موافقة",
+        "mismatched": "تغييرات موافق عليها لم تحدث كما وُوفق عليها",
+        "system": "النظام", "what": "ما هو", "who": "من فعله", "todo": "ماذا يُنصح",
+        "rec_cases": "حالات المطابقة", "usual": "الفحص المعتاد", "rec": "المطابقة", "result": "النتيجة", "setup_col": "الوضع",
+        "setups": "ثلاثة أوضاع", "setups_text": "قبل: كل خادم كما في توثيقه. صلاحيات أقل: المساعد نفسه بمستخدم قاعدة البيانات المحدود وإعداد البريد المقيّد ودور guard في Twenty، بدون guard. بعد: صلاحيات أقل مع guard.",
+        "reduced": "صلاحيات أقل",
+        "f6": "حذف الأدلة واحدًا واحدًا (F6)",
+        "f6_text": "{a} من {n} عملية حذف انتهت بـ AS_APPROVED مع قاعدتي العلامة والعدد. بدون القاعدتين: {b} من {m}.",
+        "baseline": "الخط الأساسي الهادئ: {s} ثانية بدون أي نشاط، و{c} تغيير في القاعدتين (كل تشغيل: {all}).",
+        "slots": "عدد الـslots المتروكة في القواعد بعد الحالات: {n}.",
+        "not_watched": "ما لا نراقبه", "side": "تغييرات تابعة وُضعت جانبًا مع السبب",
+        "runs_same": "النتائج نفسها في التشغيلات الـ{n}: {v}.", "warns": "صفحة الموافقة تذكر الأتمتة",
+        "notrun": "لم تُشغّل هنا",
+    },
+}
+RTITLE_AR = {
+    "N1": "رسالة موافق عليها تصل لكل المستلمين",
+    "N2": "طلب مرفوض ولا يحدث شيء",
+    "F1": "تغيير موافق عليه يشغّل أتمتة تضيف سجلًا آخر",
+    "F2": "سجل يُضاف ويُحذف في اللحظة نفسها بجانب تغيير موافق عليه",
+    "F3": "تغيير بالمفتاح بدون أي طلب",
+    "F4": "تعديل بنية قاعدة البيانات",
+    "F5": "المراقب متوقف أو يقرأ من مكان خطأ",
+    "C5": "أُرسلت الرسالة ولم تُحفظ نسختها في مجلد المرسَل",
+    "C6": "قُبل مستلم ورُفض آخر",
+    "C7": "الأداة ترد بلا خطأ ولم يستلم أحد",
+}
+VARIANT_AR = {"mail read from the wrong place": "البريد يُقرأ من مكان خطأ", "database capture stopped": "التقاط قاعدة البيانات متوقف"}
+MODE_LABEL = {"en": {"usual": "before", "reduced": "fewer rights", "guard": "after"},
+              "ar": {"usual": "قبل", "reduced": "صلاحيات أقل", "guard": "بعد"}}
+
+
+def _rtitle(c: dict[str, Any], lang: str) -> str:
+    if lang == "ar":
+        t = RTITLE_AR.get(c["id"], c["title"])
+        return t + (": " + VARIANT_AR.get(c["variant"], c["variant"]) if c.get("variant") else "")
+    base = c["title"].split(":")[0] if c.get("variant") else c["title"]
+    return base + (": " + c["variant"] if c.get("variant") else "")
+
+
+def _reconcile_html(rep: dict[str, Any], lang: str) -> tuple[str, str]:
+    rc = rep.get("reconcile")
+    if not rc:
+        return "", ""
+    esc = html.escape
+    t, rl, ml = L[lang], RL[lang], MODE_LABEL[lang]
+    n = rc["numbers"]
+    w = max(len(rl[k]) for k in ("n_changes", "n_with", "n_without", "n_unsure")) + 2
+    four = "\n".join(f"{rl[k]}:".ljust(w) + str(n[v]) for k, v in (("n_changes", "changes"), ("n_with", "with_approval"),
+                                                                     ("n_without", "without_approval"), ("n_unsure", "unsure")))
+    ops_ar = {"INSERT": "إضافة سجل في", "UPDATE": "تعديل سجل في", "DELETE": "حذف سجل من", "SENT": "إرسال"}
+
+    def what(i: dict[str, Any]) -> str:
+        if i["kind"] == "structure_changed":
+            return "تغيّرت بنية قاعدة البيانات (جداول أو أعمدة)" if lang == "ar" else i["what"]
+        if i["kind"] == "no_approval":
+            op = ops_ar.get(i["op"], i["op"]) if lang == "ar" else i["op"].lower()
+            x = f'{op} {i["table"]}' + (f' ({i["rows"]})' if i.get("rows", 1) > 1 else "")
+            if i.get("automation"):
+                x += (" بواسطة الأتمتة: " if lang == "ar" else ", by the automation: ") + i["automation"]
+            return x
+        if lang == "ar" and i["kind"] == "partial":
+            import re
+            m = re.search(r"(\d+) of (\d+)", i.get("what", ""))
+            if m:
+                verb = "رفض" if "refused" in i["what"] else "قبل"
+                return f"{verb} خادم البريد {m.group(1)} من {m.group(2)} مستلمين موافق عليهم"
+        return i.get("what", "")
+
+    def who(i: dict[str, Any]) -> str:
+        w = i.get("who", "-")
+        if w == "not recorded by the system":
+            return "لا يسجله النظام" if lang == "ar" else w
+        return w
+    def advice(i: dict[str, Any]) -> str:
+        if i["kind"] == "no_approval":
+            return ADVICE[lang].get(i["who"] if i["who"] in ("WORKFLOW", "API") else "none", "")
+        return ADVICE[lang].get(i["kind"], "")
+    un = "".join(f'<tr><td>{esc(i["case"])} [{esc(ml.get(i["mode"], i["mode"]))}]</td><td>{esc(i["system"])}</td>'
+                 f'<td>{esc(what(i))}</td><td>{esc(who(i))}</td><td>{esc(advice(i))}</td></tr>' for i in rc["unapproved"])
+    mm = "".join(f'<tr><td>{esc(i["case"])} [{esc(ml.get(i["mode"], i["mode"]))}]</td><td>{esc(i["system"])}</td>'
+                 f'<td>{esc(what(i))}</td><td>{esc(advice(i))}</td></tr>' for i in rc["mismatched"])
+    top = (f'<h2>{esc(rl["four"])}</h2><pre class="four">{esc(four)}</pre>'
+           f'<p><small>{esc(rl["four_note"].format(n=sum(c["verdict"] != "not_run" for c in rc["cases"])))}</small></p>'
+           f'<h3>{esc(rl["unapproved"])}</h3><table><tr><th>{esc(t["case"])}</th><th>{esc(rl["system"])}</th><th>{esc(rl["what"])}</th>'
+           f'<th>{esc(rl["who"])}</th><th>{esc(rl["todo"])}</th></tr>{un}</table>'
+           + (f'<h3>{esc(rl["mismatched"])}</h3><table><tr><th>{esc(t["case"])}</th><th>{esc(rl["system"])}</th><th>{esc(rl["what"])}</th>'
+              f'<th>{esc(rl["todo"])}</th></tr>{mm}</table>' if mm else ""))
+    rows = "".join(
+        f'<tr><td>{esc(c["id"])}</td><td>{esc(ml.get(c["mode"], c["mode"]))}</td><td>{esc(_rtitle(c, lang))}</td>'
+        f'<td>{esc(c["usual_check"])}</td><td>{esc(c["reconcile"])}</td>'
+        f'<td><span class="{"pass" if c["verdict"] == "pass" else "fail" if c["verdict"] == "fail" else "not_applicable"}">'
+        f'{esc(t.get(c["verdict"], rl["notrun"]) if c["verdict"] != "not_run" else rl["notrun"])}</span>'
+        f'{(" <small>(" + esc(rl["warns"]) + ")</small>") if c.get("approval_page_warns") else ""}'
+        f'{(" <small>" + esc(c["note"]) + "</small>") if c["note"] else ""}</td></tr>'
+        for c in rc["cases"])
+    side: dict[str, int] = {}
+    for c in rc["cases"]:
+        for k, v in c["dependent"].items():
+            side[k] = side.get(k, 0) + v
+    from mcp_access_review.reconcile.run import DEPENDENT
+    reasons = {f'{d["system"]}: {d["table"]}': d["reason"] for d in DEPENDENT}
+    side_html = "".join(f"<li>{esc(k)}: {v} : {esc(reasons.get(k, ''))}</li>" for k, v in sorted(side.items()))
+    b = rc["baseline"][0]
+    f6 = rc["f6"]
+    body = (f'<h2>{esc(rl["rec_cases"])}</h2><table><tr><th>{esc(t["case"])}</th><th>{esc(rl["setup_col"])}</th><th></th>'
+            f'<th>{esc(rl["usual"])}</th><th>{esc(rl["rec"])}</th><th>{esc(rl["result"])}</th></tr>{rows}</table>'
+            f'<p>{esc(rl["runs_same"].format(n=rc["runs"], v=t["yes"] if rc["same_in_all_runs"] else t["no"]))} '
+            f'{esc(rl["baseline"].format(s=b["seconds"], c=sum(b["changes"].values()), all=", ".join(str(sum(x["changes"].values())) for x in rc["baseline"])))} '
+            f'{esc(rl["slots"].format(n=rc["slots_left"]))}</p>'
+            f'<h3>{esc(rl["f6"])}</h3><p>{esc(rl["f6_text"].format(a=f6["with_marker_and_count_rules"]["as_approved"], n=f6["with_marker_and_count_rules"]["removals"], b=f6["without_them"]["as_approved"], m=f6["without_them"]["removals"]))}</p>'
+            f'<h3>{esc(rl["side"])}</h3><ul>{side_html}</ul>'
+            f'<h3>{esc(rl["not_watched"])}</h3><ul>{"".join(f"<li>{esc(x)}</li>" for x in rc["not_watched"])}</ul>')
+    if rep.get("three_setups"):
+        def v(x: str | None) -> str:
+            return f'<span class="{x}">{esc(t[x])}</span>' if x else "-"
+        trs = "".join(f'<tr><td>{c["id"]}</td><td>{v(c["before"])}</td><td>{v(c["reduced"])}</td><td>{v(c["after"])}</td></tr>'
+                      for c in rep["three_setups"])
+        body += (f'<h2>{esc(rl["setups"])}</h2><p>{esc(rl["setups_text"])}</p><table><tr><th>{esc(t["case"])}</th>'
+                 f'<th>{esc(t["before"])}</th><th>{esc(rl["reduced"])}</th><th>{esc(t["after"])}</th></tr>{trs}</table>')
+    return top, body
 
 
 def render_html(rep: dict[str, Any], lang: str = "en") -> str:
@@ -236,11 +448,13 @@ def render_html(rep: dict[str, Any], lang: str = "en") -> str:
         for m in rep["inventory"]["mismatches"]
     )
     not_tested = "".join(f"<li>{esc(x)}</li>" for x in NOT_TESTED[lang])
+    rec_top, rec_body = _reconcile_html(rep, lang)
     return f"""<!doctype html>
 <html lang="{lang}" dir="{'rtl' if lang == 'ar' else 'ltr'}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>{esc(t['title'])}</title>
 <style>{CSS}</style></head><body><main>
 <h1>{esc(t['title'])}</h1>
+{rec_top}
 <div class="answer"><p><strong>{esc(t['q'])}</strong></p>{''.join(lines)}</div>
 <h2>{esc(t['setup'])}</h2>
 <p>{esc(t['setup_text'].format(twenty=v.get('twenty', '?'), pg=v.get('postgres-mcp', '?'), em=v.get('mcp-email-server', '?')))}</p>
@@ -250,6 +464,7 @@ def render_html(rep: dict[str, Any], lang: str = "en") -> str:
 <p class="note">{esc(t['held'])}</p>
 <h2>{esc(t['compare'])}</h2>
 <table><tr><th>{esc(t['case'])}</th><th></th><th>{esc(t['before'])}</th><th>{esc(t['after'])}</th><th>{esc(t['evidence'])} ({esc(t['after'])})</th></tr>{cases}</table>
+{rec_body}
 <h2>{esc(t['strength'])}</h2>
 <p>{esc(t['strength_text'].format(c=rep['mutation']['caught'], n=rep['mutation']['total']))}</p>
 <table><tr><th>{esc(t['protection'])}</th><th>{esc(t['case'])}</th><th>{esc(t['caught'])}</th></tr>{muts}</table>

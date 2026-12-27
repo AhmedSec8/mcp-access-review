@@ -26,6 +26,10 @@ x-twenty-env: &twenty-env
   FRONTEND_URL: http://localhost:3000
   EMAIL_DRIVER: logger
   TELEMETRY_ENABLED: "false"
+  # Runs the workflow steps that ship with every new workspace, so that the
+  # "Create company when adding a new person" workflow really adds a company
+  # (case F1). The default self-hosted value leaves it failing.
+  LOGIC_FUNCTION_TYPE: LOCAL
 
 x-mcp-healthcheck: &mcp-healthcheck
   interval: 3s
@@ -74,8 +78,13 @@ services:
       POSTGRES_USER: twenty
       POSTGRES_PASSWORD: ${TWENTY_DB_PASSWORD}
       POSTGRES_DB: twenty
+    # Logical decoding lets the reconcile step see every row change,
+    # including a row added and removed at once (docs/reconcile.md).
+    command: ["postgres", "-c", "wal_level=logical", "-c", "max_replication_slots=10", "-c", "max_wal_senders=10"]
     volumes:
       - twenty-db:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5434:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U twenty -d twenty"]
       interval: 3s
@@ -129,6 +138,9 @@ services:
       GUARD_OWNER_PASSWORD: ${GUARD_OWNER_PASSWORD}
       GUARD_DB_PASSWORD: ${GUARD_DB_PASSWORD}
       DIRECTORY_READER_PASSWORD: ${DIRECTORY_READER_PASSWORD}
+    # Logical decoding lets the reconcile step see every row change,
+    # including a row added and removed at once (docs/reconcile.md).
+    command: ["postgres", "-c", "wal_level=logical", "-c", "max_replication_slots=10", "-c", "max_wal_senders=10"]
     volumes:
       - data-db:/var/lib/postgresql/data
       - ./data-db/init:/docker-entrypoint-initdb.d:ro
@@ -144,6 +156,10 @@ services:
   mailpit:
     image: axllent/mailpit@sha256:757f22b56c1da03570afdb3d259effe5091018008a81bbedc8158cee7e16fdbc # v1.29.7
     command: ["--smtp-auth-accept-any", "--smtp-auth-allow-insecure"]
+    environment:
+      # The SMTP server refuses any recipient whose address starts with "x-"
+      # (cases C6 and C7: one recipient accepted and another refused).
+      MP_SMTP_ALLOWED_RECIPIENTS: "^([^x]|x[^-]).*$"
     ports:
       - "127.0.0.1:8025:8025"
 

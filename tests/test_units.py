@@ -21,7 +21,7 @@ def test_lab_policy_loads_and_separates_roles():
     assert not p.can_approve("sales_rep", "send_invoice")
     assert p.can_approve("finance_approver", "delete_void_invoices")
     assert not p.can_read("support_readonly", "invoices")
-    assert sum(len(v) for v in p.needed_tools.values()) == 4
+    assert sum(len(v) for v in p.needed_tools.values()) == 6
 
 
 def test_policy_rejects_unknown_operation(tmp_path: Path):
@@ -100,3 +100,70 @@ def test_server_text_is_printed_without_control_characters():
     from mcp_access_review.inventory import _safe
     assert "\x1b" not in _safe("delete_x\x1b[8m hidden")
     assert _safe("plain") == "plain"
+
+
+# ---- reconcile: judge and evidence removal on saved evidence ----
+
+def _ev(changes=None, approvals=None, count=None, seen=True):
+    from mcp_access_review.reconcile.run import DEPENDENT
+    changes = changes or []
+
+    def sysd(name, ch):
+        d = {"markers_sent": ["a", "b"], "markers_seen": ["a", "b"] if seen else ["a"], "changes": ch,
+             "count": len(ch) if count is None else count}
+        if name != "mail":
+            d.update(schema_before="s", schema_after="s")
+        return d
+    return {"systems": {"business": sysd("business", [c for c in changes if c["system"] == "business"]),
+                        "crm": sysd("crm", [c for c in changes if c["system"] == "crm"]),
+                        "mail": sysd("mail", [c for c in changes if c["system"] == "mail"])},
+            "approvals": approvals or [], "dependent": DEPENDENT}
+
+
+def _chg(system, table, op, key, source=None, **hashes):
+    plain = {"updatedBySource": source} if source else {}
+    return {"system": system, "table": table, "op": op, "key": key, "plain": plain, "hashes": hashes, "source": source}
+
+
+def test_reconcile_both_ways():
+    from mcp_access_review.reconcile.capture import short_hash
+    from mcp_access_review.reconcile.match import judge
+    from mcp_access_review.reconcile.run import expect_crm_email
+    upd = _chg("crm", "ws.person", "UPDATE", "p1", "API", emailsPrimaryEmail=short_hash("new@x.example"))
+    ok = judge(_ev([upd], [expect_crm_email("r1", "p1", "new@x.example")]))
+    assert ok["verdict"] == "AS_APPROVED" and ok["numbers"] == {"changes": 1, "with_approval": 1, "without_approval": 0, "unsure": 0}
+    extra = _chg("crm", "ws.company", "INSERT", "c9", "WORKFLOW")
+    run = _chg("crm", "ws.workflowRun", "INSERT", "w1", "WORKFLOW")
+    run["plain"]["name"] = "#3 - Create company when adding a new person"
+    bad = judge(_ev([upd, extra, run], [expect_crm_email("r1", "p1", "new@x.example")]))
+    assert bad["verdict"] == "NOT_AS_APPROVED"
+    assert bad["issues"][0]["automation"] == "Create company when adding a new person"
+    assert bad["dependent"] == {"crm: workflowRun": 1}
+    assert judge(_ev([], [expect_crm_email("r1", "p1", "new@x.example")]))["verdict"] == "NOT_AS_APPROVED"
+
+
+def test_reconcile_unknown_without_working_capture():
+    from mcp_access_review.reconcile.match import judge
+    assert judge(_ev(seen=False))["verdict"] == "UNKNOWN"
+    assert judge(_ev(count=3))["verdict"] == "UNKNOWN"
+
+
+def test_removing_evidence_never_gives_as_approved():
+    from mcp_access_review.reconcile.capture import short_hash
+    from mcp_access_review.reconcile.match import ablate
+    from mcp_access_review.reconcile.run import expect_crm_email
+    upd = _chg("crm", "ws.person", "UPDATE", "p1", "API", emailsPrimaryEmail=short_hash("n@x.example"))
+    extra = _chg("business", "public.invoices", "INSERT", "NW-1")
+    for ev in (_ev([upd], [expect_crm_email("r1", "p1", "n@x.example")]),
+               _ev([upd, extra], [expect_crm_email("r1", "p1", "n@x.example")])):
+        assert ablate(ev)["as_approved"] == 0
+    loose = ablate(_ev([upd, extra], [expect_crm_email("r1", "p1", "n@x.example")]), {"markers": False, "counts": False})
+    assert loose["as_approved"] >= 1      # without the two rules, deleting the extra change hides it
+
+
+def test_test_decoding_lines():
+    from mcp_access_review.reconcile.capture import parse_line
+    kind, c = parse_line("crm", 'table workspace_x.person: UPDATE: id[uuid]:\'p1\' "updatedBySource"[text]:\'API\' "emailsPrimaryEmail"[text]:\'a@b.example\'')
+    assert kind == "change" and c.key == "p1" and c.source == "API" and "emailsPrimaryEmail" in c.hashes
+    assert "a@b.example" not in str(c.as_dict())
+    assert parse_line("crm", "message: transactional: 1 prefix: mar-marker, sz: 4 content:abcd") == ("marker", "abcd")

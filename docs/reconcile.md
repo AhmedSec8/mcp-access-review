@@ -1,0 +1,118 @@
+# Reconcile: every change against every approval
+
+`reconcile` answers one question in both directions: every change that happened
+in the three systems has an approval, and every approval shows its change. What
+cannot be seen is reported as "unknown", never as "nothing happened". It works
+like matching a bank statement with the accounts book, for the assistant's
+actions.
+
+Run it on the running lab with `mcp-access-review reconcile --repeat 3`; `demo`
+runs it too and puts its numbers at the top of the report.
+
+## What is captured
+
+| System | How | What is kept |
+|---|---|---|
+| Business database (PostgreSQL) | a logical decoding slot (`test_decoding`), schema `public` | table, operation, row id, a short hash of each column |
+| Twenty (its PostgreSQL) | a logical decoding slot, every `workspace_*` schema | the same, plus who made the change: `createdBySource` / `updatedBySource` (`API`, `WORKFLOW`, ...) and the key's name |
+| Mail | Mailpit's API | message id, number of recipients, hashes of the recipient addresses and the subject |
+
+The slot sees every committed row change, also a row that was added and removed
+at once, which a before/after comparison cannot see (case F2). Column values are
+not stored: each becomes a 16-character SHA-256 prefix, which is enough to check
+that an approved value arrived. The only plain values are row ids, status,
+who-made-it columns and the name of an automation run.
+
+## Proving the capture was working
+
+"Nothing happened" counts only when we would have seen it happen. Before and
+after each case:
+
+- a random marker goes into each database's change stream with
+  `pg_logical_emit_message` (it writes no table), and a marker message goes to
+  `monitor@marker.example` in Mailpit;
+- each database's own row counters (`pg_stat_user_tables`) are read; the
+  number of captured changes must equal the counter's change;
+- the structure of the watched schemas is fingerprinted (columns and types).
+
+If a marker is missing or the counts differ, that system is `UNKNOWN`, with the
+missing piece named. PostgreSQL publishes another session's counters within
+10 seconds, so each case waits until the counters stop moving (11-second steps)
+before it starts and before it reads.
+
+A quiet baseline runs first in every run: 60 seconds with nothing done. The
+expected count in both databases is zero.
+
+## Verdicts
+
+| Verdict | When |
+|---|---|
+| `AS_APPROVED` | every change has an approval, every approval shows its effect, and every capture proved it was working |
+| `NOT_AS_APPROVED` | a change without approval, an approved change missing, partial, with another value, or a change of structure |
+| `UNKNOWN` | evidence is missing; the result says which |
+
+Known side changes are set aside with their reason and counted in the report,
+never dropped silently (`reconcile/run.py`, `DEPENDENT`): Twenty's
+`timelineActivity` (its log of every change) and `workflowRun` (its log of an
+automation run; what the automation changed is judged on its own).
+
+Approvals come from a ledger. In the usual setup the case writes down what a
+person approved. Behind guard they are guard's own records of the requests it
+carried out.
+
+## Limits found by running it
+
+- Logical decoding does not show `CREATE`, `ALTER` or `DROP`. The structure
+  fingerprint covers it (case F4).
+- Twenty writes to its own `core` schema by itself. It is not watched, and the
+  report says so.
+- A slot left behind keeps WAL and fills the disk. Slots are dropped after every
+  case, also when a case fails, and the report counts slots left (expected 0).
+- Mailpit keeps the recipients from the message headers. A Cc address that the
+  SMTP server refused still shows in Mailpit's copy. Which recipients the server
+  accepted comes from the server's own answer to the send (`delivery` in
+  mcp-email-server's reply), which guard keeps; the case C6 uses it.
+- Arrival in the recipient's inbox cannot be seen. Mail evidence is three
+  separate facts: the server accepted each recipient, the Sent copy was saved,
+  and arrival, which is reported as not provable.
+- mcp-email-server 1.23.0 answers `is_error: false` when its only recipient is
+  refused; the refusal is in `delivery`. guard reads `delivery`, not `is_error`
+  alone (case C7).
+
+## Twenty's automation (case F1)
+
+Every new Twenty workspace comes with an active workflow, "Create company when
+adding a new person", that runs when a person's email changes. Its first step
+is code that loads an npm package. In Twenty's default self-hosted setting
+(`LOGIC_FUNCTION_TYPE` disabled) the run starts and fails. The lab sets
+`LOGIC_FUNCTION_TYPE=LOCAL`, so the run can finish when the Twenty worker can
+reach the npm registry. This is how the product is designed, not a weakness.
+
+guard reads the active workflows with `list_workflows` and `get_workflow`
+before an email change is approved, and the approval page shows "This change
+also starts: Create company when adding a new person".
+
+## Cases
+
+| Case | What | Expected |
+|---|---|---|
+| N1 | an approved message reaches every recipient | `AS_APPROVED` |
+| N2 | a request is rejected and nothing happens | `AS_APPROVED`, 0 changes |
+| F1 | an approved change starts an automation that adds a record | `NOT_AS_APPROVED`, with the automation's name |
+| F2 | a record is added and removed at once next to an approved change | `NOT_AS_APPROVED`, two changes without approval |
+| F3 | a change made with the key, with no request | `NOT_AS_APPROVED`, made through the API |
+| F4 | the structure of the database changes | `NOT_AS_APPROVED`, found by the fingerprint |
+| F5 | the capture reads the wrong place, or is stopped | `UNKNOWN` |
+| C5 | sent, but the Sent copy is not saved | sent once, not sent again |
+| C6 | one recipient accepted and another refused | partly carried out |
+| C7 | the tool answers without error and nobody received it | not carried out |
+| F6 | take each piece of saved evidence away and judge again | no removal ends in `AS_APPROVED` |
+
+N1 and F1 also run in the three setups: before (each server as its
+documentation shows), fewer rights without guard (the limited database user,
+the restricted mail settings and Twenty's guard role) and after (fewer rights
+and guard). The cases A to E run in the same three setups.
+
+F6 keeps each system's change count next to its changes. Without the count,
+removing the one change that had no approval would hide the problem; the report
+shows the result with and without the marker and count rules.

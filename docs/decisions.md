@@ -93,3 +93,39 @@ plan's rule that servers are installed beforehand.
   and only listens on 127.0.0.1. Whether a web page in a browser on the same
   machine can reach it by DNS rebinding depends on Mailpit itself, which was
   not tested. A real mail server is read with its own credentials.
+
+## D-012 guard reads Twenty's automations with the WORKFLOWS flag (addendum, Phase 4)
+
+`list_workflows` and `get_workflow` need the role flag `WORKFLOWS`. Twenty has
+no flag that reads workflows without also allowing changes to them, so guard's
+Twenty role gets that flag. guard itself only calls the four tools in its
+reviewed list (`find_records`, `update_record`, `list_workflows`,
+`get_workflow`), and its tool lock refuses any other. The key's extra rights
+matter only if the key leaves guard.
+
+## D-013 The lab runs Twenty's workflow code (addendum, Phase 3)
+
+`LOGIC_FUNCTION_TYPE=LOCAL` on the Twenty server and worker, so that the
+built-in automation can really add a company (case F1). Its first step installs
+an npm package, so F1 needs internet from the Twenty worker. On GitHub Actions
+the containers have it. On the build machine of this project the internet goes
+through a proxy that re-signs TLS, and relaying that proxy into the worker was
+not allowed, so there the run fails and F1 is reported as "not run here" with
+the reason, not as a pass.
+
+## D-014 Counting changes independently (addendum, Phase 3)
+
+The count that the captured changes must match comes from PostgreSQL's own row
+counters (`pg_stat_user_tables`), not from the slot. Other sessions publish
+those within 10 seconds, so each case waits until they stop moving. This costs
+about 25 seconds a case and makes a run take about 10 minutes; a shorter wait
+gave false `UNKNOWN` results when Twenty's worker wrote late.
+
+For mail, the count is Mailpit's total, less the two markers.
+
+## D-015 Copies on an invoice email (addendum, Phase 4)
+
+`request_send_invoice` takes optional `cc` addresses, up to five, only at the
+customer's own domain. They are pinned with the request, shown on the approval
+page and checked at execution like every other field. Case C6 needs a second
+recipient that the mail server refuses, and copies are an ordinary need.

@@ -119,9 +119,43 @@ class Downstream:
             tenant_id,
         )
 
+    async def automations(self, tenant_id: str, object_name: str, fields: list[str]) -> list[str]:
+        """Names of active Twenty automations that a change of these fields on this object starts."""
+        listed = json.loads(await self.call("twenty", "list_workflows", {"status": "ACTIVE", "limit": 100}, tenant_id))
+        names = []
+        for wf in listed.get("result", {}).get("workflows", []):
+            got = json.loads(await self.call("twenty", "get_workflow", {"coreWorkflowId": wf["coreWorkflowId"]}, tenant_id))
+            version = got.get("result", {}).get("version", {})
+            if version.get("status") != "ACTIVE":
+                active = [v for v in got.get("result", {}).get("versions", []) if v.get("status") == "ACTIVE"]
+                if not active:
+                    continue
+                vid = active[0].get("coreWorkflowVersionId") or active[0].get("id")
+                got = json.loads(await self.call("twenty", "get_workflow",
+                                                 {"coreWorkflowId": wf["coreWorkflowId"], "coreWorkflowVersionId": vid}, tenant_id))
+                version = got.get("result", {}).get("version", {})
+            trigger = version.get("trigger") or {}
+            settings = trigger.get("settings") or {}
+            event = str(settings.get("eventName", ""))
+            if trigger.get("type") != "DATABASE_EVENT" or not event.startswith(object_name + "."):
+                continue
+            if event.split(".", 1)[1] not in ("updated", "upserted"):
+                continue
+            watched = settings.get("fields") or []
+            if not watched or set(watched) & set(fields):
+                names.append(got["result"].get("name") or wf.get("name"))
+        return sorted(names)
+
     # ---- mail ----
-    async def send_email(self, **arguments: Any) -> str:
-        return await self.call("email", "send_email", arguments)
+    async def send_email(self, **arguments: Any) -> dict[str, Any]:
+        """The server's own account of the send. mcp-email-server answers is_error false even when the
+        only recipient was refused, so the delivery list is read, not is_error alone (case C7)."""
+        text = await self.call("email", "send_email", arguments)
+        try:
+            data = json.loads(text)
+        except (TypeError, ValueError):
+            return {"raw": str(text)[:300]}
+        return data if isinstance(data, dict) else {"raw": str(text)[:300]}
 
     def messages_with_reference(self, reference: str, subject_token: str) -> list[dict[str, Any]]:
         """Read Mailpit: messages whose subject carries the token and whose References header holds the id.

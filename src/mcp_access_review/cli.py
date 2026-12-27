@@ -30,6 +30,10 @@ def main(argv: list[str] | None = None) -> int:
     mu = sub.add_parser("mutate", help="switch off each guard protection in turn and check its case turns red")
     mu.add_argument("--out", default="results/mutation.json")
 
+    rc = sub.add_parser("reconcile", help="on the running lab: every change in the three systems against every approval")
+    rc.add_argument("--repeat", type=int, default=1)
+    rc.add_argument("--out", default="results/reconcile.json")
+
     demo = sub.add_parser("demo", help="the full run on the fake lab: lab, inventory, cases, protections, report")
     demo.add_argument("--out", default="mar-results")
     demo.add_argument("--lang", choices=["en", "ar", "both"], default="both")
@@ -38,6 +42,25 @@ def main(argv: list[str] | None = None) -> int:
     demo.add_argument("--keep-lab", action="store_true", help="leave the lab running afterwards")
 
     args = parser.parse_args(argv)
+
+    if args.command == "reconcile":
+        from pathlib import Path
+
+        from mcp_access_review.reconcile.cases import run as run_reconcile
+
+        rec = run_reconcile(args.repeat)
+        out = Path(args.out)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(rec, indent=2, default=str))
+        for c in rec["runs"][0]["cases"]:
+            res = c["reconcile"]
+            print(f"{c['id']:<4}{c['mode']:<9}{c['verdict']:<9}{res['verdict']:<17}{_safe(c.get('variant') or '')} {_safe(c['note'][:60])}")
+        f6 = rec["f6"]
+        print(f"F6: {f6['with_marker_and_count_rules']['as_approved']} of {f6['with_marker_and_count_rules']['removals']} removals AS_APPROVED;"
+              f" without the two rules {f6['without_them']['as_approved']} of {f6['without_them']['removals']}")
+        print(f"same in all runs: {rec['same_in_all_runs']}; slots left: {rec['slots_left_after_each_case']}; full result: {out}")
+        failed = [c for x in rec["runs"] for c in x["cases"] if c["verdict"] == "fail"]
+        return 0 if not failed and rec["same_in_all_runs"] and rec["f6"]["met"] and rec["slots_left_after_each_case"] == 0 else 1
 
     if args.command == "demo":
         from pathlib import Path

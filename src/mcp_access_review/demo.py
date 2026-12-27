@@ -86,27 +86,53 @@ def run_demo(out_dir: Path, lang: str, repeat: int, mutation: bool, keep_lab: bo
     scan = {"results": runs[0], "runs": repeat, "identical_across_runs": identical}
     (out_dir / "scan.json").write_text(json.dumps(scan, indent=2, default=str))
 
+    print("3/6 the same cases with fewer rights and no guard (second of three setups)", flush=True)
+    reduced = as_dicts(run("reduced"))
+    (out_dir / "scan-reduced.json").write_text(json.dumps({"results": reduced}, indent=2, default=str))
+
     muts = {"mutations": []}
     if mutation:
         print("4/6 switching off each protection in turn", flush=True)
         muts = {"mutations": run_mutations()}
     (out_dir / "mutation.json").write_text(json.dumps(muts, indent=2, default=str))
 
+    from mcp_access_review.reconcile import cases as rcases
+
+    print(f"4/6 reconcile: every change against every approval, {repeat} run(s); about 8 minutes a run", flush=True)
+    rec = rcases.run(repeat)
+    (out_dir / "reconcile.json").write_text(json.dumps(rec, indent=2, default=str))
+
     print("5/6 writing the report", flush=True)
-    rep = report.build(inv, scan, muts, versions())
+    rep = report.build(inv, scan, muts, versions(), reduced=reduced, reconcile=rec)
     rep["identical_across_runs"] = {"runs": repeat, "identical": identical}
     paths = report.write(out_dir, rep, lang)
 
     after_ok = not rep["answer"]["after_failures"]
     muts_ok = all(m["scan_caught_it"] for m in muts["mutations"])
+    rc = rep["reconcile"]
+    rec_ok = rc["failed"] == [] and rec["same_in_all_runs"] and rec["f6"]["met"] and rec["slots_left_after_each_case"] == 0
+    if os.environ.get("MAR_REQUIRE_ALL") == "1" and rc["not_run"]:
+        rec_ok = False              # CI: every case must run, F1 included (its automation needs internet)
     print("6/6 done")
     print(f"  before: {len(rep['answer']['before_violations'])} things done without the right to do them")
     print(f"  after:  {rep['answer']['after_cases'] - len(rep['answer']['after_failures'])} of {rep['answer']['after_cases']} cases pass")
+    if rep["answer"]["after_failures"]:
+        print(f"  after cases that failed: {', '.join(rep['answer']['after_failures'])}")
     if mutation:
         print(f"  protections switched off and caught: {rep['mutation']['caught']} of {rep['mutation']['total']}")
     print(f"  same result in all {repeat} runs: {'yes' if identical else 'NO'}")
+    n = rc["numbers"]
+    if rc["failed"]:
+        print(f"  reconcile cases that failed: {', '.join(rc['failed'])}")
+    print(f"  reconcile: {rc['passed']} of {rc['total']} cases as expected, {len(rc['not_run'])} not run here"
+          f" ({', '.join(rc['not_run']) or 'none'}); same in all runs: {'yes' if rec['same_in_all_runs'] else 'NO'}")
+    print(f"  reconcile numbers: changes {n['changes']}, with approval {n['with_approval']},"
+          f" without approval {n['without_approval']}, could not confirm {n['unsure']}")
+    print(f"  F6: {rec['f6']['with_marker_and_count_rules']['as_approved']} of {rec['f6']['with_marker_and_count_rules']['removals']}"
+          f" removals ended AS_APPROVED (without the marker and count rules:"
+          f" {rec['f6']['without_them']['as_approved']} of {rec['f6']['without_them']['removals']}); slots left: {rec['slots_left_after_each_case']}")
     for p in paths:
         print(f"  {p}")
     if not keep_lab:
         stack.down()
-    return 0 if (after_ok and muts_ok and identical) else 1
+    return 0 if (after_ok and muts_ok and identical and rec_ok) else 1

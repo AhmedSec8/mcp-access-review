@@ -101,6 +101,10 @@ def _guard_role_key(ws: twenty.Workspace) -> str:
              "canSoftDeleteObjectRecords": False, "canDestroyObjectRecords": False},
         ],
     }))
+    # Reading the active automations needs the WORKFLOWS flag (D-012).
+    asyncio.run(_mcp(GUARDED_SERVERS["twenty"], ws.api_key, "set_permission_flags", {
+        "roleId": role, "permissionFlagKeys": ["WORKFLOWS"],
+    }))
     return twenty.create_api_key(ws.access_token, "guard", role)
 
 
@@ -213,6 +217,10 @@ def seed() -> None:
     }
     cfg = state / "guard" / "guard.json"
     cfg.write_text(json.dumps(guard_config, indent=2))
+    # A Sent folder in each mailbox, so that the mail server can save its copy of
+    # what it sends (cases C5-C7 tell a missing copy apart from a missing send).
+    for t in TENANTS:
+        asyncio.run(_mcp("http://127.0.0.1:8102/mcp", None, "create_mailbox", {"account_name": t.id, "mailbox": "Sent"}))
     cfg.chmod(0o644)  # read by guard (uid 10001) in its container; MAR_HOME stays 0700
 
     old_umask = os.umask(0o077)
