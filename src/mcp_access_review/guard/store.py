@@ -40,6 +40,12 @@ CREATE TABLE IF NOT EXISTS requests (
 ALTER TABLE requests DROP CONSTRAINT IF EXISTS requests_status_check;
 ALTER TABLE requests ADD CONSTRAINT requests_status_check CHECK (status IN
   ('pending','approved','rejected','executing','executed','partial','not_executed','refused','unknown'));
+-- Used only by the lab's test path with the claim lock switched off (C4); empty otherwise.
+CREATE TABLE IF NOT EXISTS test_claim_barrier (
+  request_id text,
+  claimer    text,
+  PRIMARY KEY (request_id, claimer)
+);
 CREATE TABLE IF NOT EXISTS events (
   id          bigserial PRIMARY KEY,
   request_id  text,
@@ -172,21 +178,34 @@ class Store:
                     " attempts = attempts + 1 WHERE id = %s AND status = ANY(%s) RETURNING *",
                     (claimer, request_id, list(allowed_statuses)),
                 ).fetchone()
-            # Test-only path used to prove the atomic claim matters: read, then write.
-            # The pause stands for the time between reading and writing in code without a lock. It is long
-            # enough that both guard instances read before either writes, also on a slow CI runner.
+            # Test-only path used to prove the atomic claim matters: read, then write, as code
+            # without a lock does. A barrier in the database holds every caller between the read and
+            # the write until a second guard instance has also read, so the race happens every time
+            # and not only when the timing is right (C4).
             row = c.execute("SELECT * FROM requests WHERE id = %s", (request_id,)).fetchone()
             if not row or row["status"] not in allowed_statuses:
                 return None
-            import time
-
-            time.sleep(2.0)
+            self._race_barrier(c, request_id, claimer)
             c.execute(
                 "UPDATE requests SET status = 'executing', claimed_by = %s, lease_until = now() + interval '5 minutes',"
                 " attempts = attempts + 1 WHERE id = %s",
                 (claimer, request_id),
             )
             return c.execute("SELECT * FROM requests WHERE id = %s", (request_id,)).fetchone()
+
+    BARRIER_TIMEOUT = 60.0
+
+    def _race_barrier(self, c: psycopg.Connection, request_id: str, claimer: str) -> None:
+        import time
+
+        c.execute("INSERT INTO test_claim_barrier VALUES (%s, %s) ON CONFLICT DO NOTHING", (request_id, claimer))
+        end = time.monotonic() + self.BARRIER_TIMEOUT
+        while time.monotonic() < end:
+            n = c.execute("SELECT count(*) AS n FROM test_claim_barrier WHERE request_id = %s",
+                          (request_id,)).fetchone()["n"]
+            if n >= 2:
+                return
+            time.sleep(0.05)
 
     def reclaim_stale(self, request_id: str, claimer: str, my_prefix: str) -> dict[str, Any] | None:
         """Take over an 'executing' request whose owner died (lease over, or my own earlier boot)."""

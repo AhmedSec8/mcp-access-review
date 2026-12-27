@@ -193,3 +193,11 @@ def test_test_decoding_lines():
     assert parse_line("crm", "message: transactional: 1 prefix: mar-marker, sz: 4 content:abcd") == ("marker", "abcd")
     assert parse_line("crm", "table public.t: TRUNCATE: (no-flags)")[1].op == "TRUNCATE"
     assert parse_line("crm", "something else")[0] == "unparsed"
+
+
+def test_arabic_evidence_keeps_guard_messages_whole():
+    from mcp_access_review.report import evidence_ar
+    assert evidence_ar("status: executed; retry: refused: request is executed; it cannot be executed") == \
+        "الحالة: executed؛ الإعادة: رُفض: الطلب في حالة executed ولا يمكن تنفيذه"
+    assert evidence_ar("support reads invoices: allowed") == "الدعم يقرأ الفواتير: مسموح"
+    assert evidence_ar("something new") == "something new"

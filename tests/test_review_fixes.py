@@ -119,3 +119,15 @@ def test_old_values_left_out_when_null_are_read_as_null():
             "\"big\"[text]:unchanged-toast-datum")
     kind, c = parse_line("crm", line)
     assert kind == "change" and c.old["deletedAt"] == c.new["deletedAt"] and c.old["big"] == c.new["big"]
+
+
+def test_guard_read_back_compares_cc_with_the_approved_facts():
+    from mcp_access_review.guard import core
+    facts = {"to": ["ap@harbor-supplies.example"], "cc": ["Billing@harbor-supplies.example"], "bcc": [],
+             "subject": "Invoice NW-2026-001 [ref r1]"}
+    msg = {"to": ["ap@harbor-supplies.example"], "cc": ["billing@harbor-supplies.example"], "bcc": [],
+           "subject": facts["subject"], "attachments": 1}
+    assert core.message_matches([msg], facts)                                             # the approved Cc
+    assert not core.message_matches([{**msg, "cc": ["other@harbor-supplies.example"]}], facts)
+    assert not core.message_matches([{**msg, "cc": []}], facts)
+    assert not core.message_matches([{**msg, "bcc": ["x@harbor-supplies.example"]}], facts)

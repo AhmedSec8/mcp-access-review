@@ -24,7 +24,7 @@ Where the tool's own description and the real effect differ:
 - `postgres.explain_query` is marked read-only. With `analyze=true` it runs the
   statement: in the lab, a `DELETE` through it removed the row (unrestricted
   mode, the server's default). In restricted mode the same call was refused.
-  This is a finding in postgres-mcp itself; see "Held for private disclosure".
+  This is a finding in postgres-mcp itself; see "explain_query in postgres-mcp".
 - `email.send_email` and `email.forward_email` are marked not destructive, but
   a sent message cannot be called back.
 
@@ -99,12 +99,16 @@ protection off, and both were fixed in the test, not hidden:
   facts but acts on the new arguments; B7 then turned red (a message went to
   the other recipient).
 
-## Held for private disclosure
+## explain_query in postgres-mcp
 
 The `explain_query` behaviour in postgres-mcp 0.4.0 is a problem in that
-program, not in this project. Following the plan, it is not published: details
-are in `docs/private/postgres-mcp-explain-query.md` for Ahmed to decide on a
-private report to its maintainers.
+program, not in this project. It is already public: the open pull request
+https://github.com/crystaldba/postgres-mcp/pull/266 describes that EXPLAIN ANALYZE in unrestricted mode
+runs the statement, and proposes running it in a transaction that is rolled
+back and removing the read-only annotation. The pull request was open, not
+merged, when this was written. An earlier note on it was kept in this
+repository and is removed; git history still holds it, because history is not
+rewritten here (no force push).
 
 ## The Action fails when a protection is removed (Phase 6)
 

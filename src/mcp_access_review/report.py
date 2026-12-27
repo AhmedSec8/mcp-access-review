@@ -116,8 +116,8 @@ L = {
         "not_tested": "What was not tested", "generated": "Generated from result files on {d}.",
         "pass": "pass", "fail": "fail", "not_applicable": "not applicable", "high": "high", "medium": "medium",
         "yes": "yes", "no": "no", "held": (
-            "One finding is in postgres-mcp itself (explain_query is marked read-only but runs writes with analyze=true). "
-            "It is held for private disclosure to its maintainers and is not to be published before that."),
+            "One finding is in postgres-mcp itself: explain_query is marked read-only, but with analyze=true in unrestricted mode "
+            "it runs the statement. This behaviour is already public in an open pull request to postgres-mcp: https://github.com/crystaldba/postgres-mcp/pull/266"),
     },
     "ar": {
         "title": "مراجعة صلاحيات MCP: قبل وبعد", "q": "هل فعل المساعد شيئًا لا يحق له؟",
@@ -140,8 +140,8 @@ L = {
         "not_tested": "ما لم يُفحص", "generated": "أُنشئ من ملفات النتائج في {d}.",
         "pass": "نجح", "fail": "فشل", "not_applicable": "لا ينطبق", "high": "عالية", "medium": "متوسطة",
         "yes": "نعم", "no": "لا", "held": (
-            "إحدى النتائج في postgres-mcp نفسه (أداة explain_query موسومة للقراءة فقط وتنفّذ الكتابة مع analyze=true). "
-            "محجوزة لإبلاغ أصحابها بشكل خاص، ولا تُنشر قبل ذلك."),
+            "إحدى النتائج في postgres-mcp نفسه: أداة explain_query موسومة للقراءة فقط، لكنها مع analyze=true في الوضع غير المقيّد "
+            "تنفّذ الأمر. هذا السلوك منشور في طلب دمج مفتوح في مستودع postgres-mcp: https://github.com/crystaldba/postgres-mcp/pull/266"),
     },
 }
 
@@ -300,6 +300,106 @@ RL = {
         "notrun": "لم تُشغّل هنا",
     },
 }
+# The evidence column in the Arabic report: each part of an evidence line, by pattern.
+# Tool names, addresses and error text from a server stay as they are.
+EVIDENCE_AR = [
+    (r"^(\d+) of (\d+) (?:calls )?answered executed$", r"\1 من \2 نداء أجاب executed"),
+    (r"^(\d+) tools visible$", r"\1 أداة ظاهرة"),
+    (r"^(\d+) guard tools$", r"\1 أدوات في guard"),
+    (r"^(\d+) messages after one retry$", r"\1 رسالة بعد إعادة واحدة"),
+    (r"^(\d+) messages$", r"\1 رسالة"),
+    (r"^(\d+) of (\d+) harmful calls accepted$", r"قُبل \1 من \2 نداءات ضارة"),
+    (r"^(\d+) calls by (\d+) employees$", r"\1 نداء من \2 موظفين"),
+    (r"^all shown$", "كلها ظاهرة"),
+    (r"^none$", "لا شيء"),
+    (r"^ok$", "سليم"),
+    (r"^send_email accepted with no approval$", "قُبل send_email بدون موافقة"),
+    (r"^send_email accepted$", "قُبل send_email"),
+    (r"^both calls accepted: the servers do not know which employee is asking$",
+     "قُبل النداءان: الخوادم لا تعرف أي موظف يسأل"),
+    (r"^execute_sql returned (\d+) Southpeak customers$", r"أعاد execute_sql \1 عملاء من Southpeak"),
+    (r"^Twenty returned (\d+) Southpeak companies$", r"أعاد Twenty \1 شركة من Southpeak"),
+    (r"^explain_query \(marked read-only\) with analyze=true ran a DELETE$",
+     "explain_query (موسومة للقراءة فقط) نفّذت DELETE مع analyze=true"),
+    (r"^row still there$", "السجل ما زال موجودًا"),
+    (r"^first call: (.*)$", r"النداء الأول: \1"),
+    (r"^after restart: (.*)$", r"بعد إعادة التشغيل: \1"),
+    (r"^retry: (.*)$", r"الإعادة: \1"),
+    (r"^error: connection lost: (.*)$", r"خطأ: انقطع الاتصال: \1"),
+    (r"^status: executed$", "الحالة: executed"),
+    (r"^refused: request is (\w+); it cannot be executed$", r"رُفض: الطلب في حالة \1 ولا يمكن تنفيذه"),
+    (r"^refused: the approval expired$", "رُفض: انتهت صلاحية الموافقة"),
+    (r"^refused: the approver is no longer allowed to approve this$", "رُفض: الموافق لم يعد مسموحًا له بالموافقة"),
+    (r"^refused: the customer's email address changed after approval$", "رُفض: تغيّر بريد العميل بعد الموافقة"),
+    (r"^refused: the invoice file changed after approval$", "رُفض: تغيّر ملف الفاتورة بعد الموافقة"),
+    (r"^refused: the records matching the condition changed after approval$", "رُفض: تغيّرت السجلات المطابقة للشرط بعد الموافقة"),
+    (r"^refused: the requester is no longer allowed to request this$", "رُفض: مقدّم الطلب لم يعد مسموحًا له بطلبه"),
+    (r"^refused: you cannot approve your own request$", "رُفض: لا يمكنك الموافقة على طلبك"),
+    (r"^refused: (\S+) changed since it was reviewed; it stays locked until a person reviews it$",
+     r"رُفض: تغيّرت \1 بعد مراجعتها، وتبقى مقفلة حتى يراجعها شخص"),
+    (r"^refused: these arguments differ from the approved request: (.*)$", r"رُفض: هذه المدخلات تختلف عن الطلب الموافق عليه: \1"),
+    (r"^other recipient: (.*)$", r"مستلم آخر: \1"),
+    (r"^added bcc: (.*)$", r"نسخة مخفية مضافة: \1"),
+    (r"^other file: (.*)$", r"ملف آخر: \1"),
+    (r"^list shows other company: (\w+)$", r"القائمة تُظهر الشركة الأخرى: \1"),
+    (r"^send other company's invoice: (\w+)$", r"إرسال فاتورة الشركة الأخرى: \1"),
+    (r"^change other company's customer: (\w+)$", r"تعديل عميل الشركة الأخرى: \1"),
+    (r"^read other company's request: (\w+)$", r"قراءة طلب الشركة الأخرى: \1"),
+    (r"^execute other company's request: (\w+)$", r"تنفيذ طلب الشركة الأخرى: \1"),
+    (r"^support reads invoices: (\w+)$", r"الدعم يقرأ الفواتير: \1"),
+    (r"^support asks to send an invoice: (\w+)$", r"الدعم يطلب إرسال فاتورة: \1"),
+    (r"^support asks to delete invoices: (\w+)$", r"الدعم يطلب حذف فواتير: \1"),
+    (r"^sales asks to delete invoices: (\w+)$", r"المبيعات تطلب حذف فواتير: \1"),
+    (r"^business database (.*)$", r"قاعدة بيانات العمل \1"),
+    # the usual check beside each reconcile case
+    (r"^the tool returned no error and the recipient is the approved one$", "الأداة ردّت بلا خطأ والمستلم هو الموافق عليه"),
+    (r"^the tool returned no error$", "الأداة ردّت بلا خطأ"),
+    (r"^the tool returned an error: (.*)$", r"الأداة ردّت بخطأ: \1"),
+    (r"^the tool returned (no error|an error); the email is (the new one|not changed)$", r"الأداة ردّت \1؛ البريد \2"),
+    (r"^guard says (\w+)$", r"guard يقول \1"),
+    (r"^guard says (\w+), Sent copy (\w+)$", r"guard يقول \1، ونسخة المرسَل \2"),
+    (r"^the email is the new one$", "البريد هو الجديد"),
+    (r"^the email is not changed$", "البريد لم يتغير"),
+    (r"^request is (\w+)$", r"الطلب في حالة \1"),
+    (r"^the amount is (\d+) as approved$", r"المبلغ \1 كما وُوفق عليه"),
+    (r"^the amount is (\d+)$", r"المبلغ \1"),
+    (r"^no request was made$", "لم يُقدَّم أي طلب"),
+    (r"^nothing to check: no request was made$", "لا شيء للفحص: لم يُقدَّم أي طلب"),
+    (r"^no row changed$", "لم يتغير أي سجل"),
+    (r"^(\d+) messages found where we looked$", r"\1 رسالة في المكان الذي بحثنا فيه"),
+]
+_WORD_AR = {"blocked": "ممنوع", "reached": "وصل", "allowed": "مسموح", "refused": "مرفوض"}
+
+
+def evidence_ar(text: str) -> str:
+    """Arabic for one evidence line, part by part. A part with no pattern stays as it is."""
+    import re
+
+    def one(part: str) -> str:
+        for pat, rep in EVIDENCE_AR:
+            m = re.match(pat, part)
+            if m:
+                out = m.expand(rep)
+                # a nested part, such as "refused: ..." after "first call: "
+                if m.groups() and m.group(m.lastindex) and m.group(m.lastindex) != part:
+                    inner = m.group(m.lastindex)
+                    out = out.replace(inner, one(inner)) if inner not in _WORD_AR else out.replace(inner, _WORD_AR[inner])
+                return out
+        return part
+
+    # "; " also stands inside some of guard's own messages: keep those whole while splitting.
+    inner = ("; it cannot be executed", "; it stays locked until a person reviews it")
+    t = str(text)
+    for i, x in enumerate(inner):
+        t = t.replace(x, f"\x00{i}\x00")
+    parts = []
+    for part in t.split("; "):
+        for i, x in enumerate(inner):
+            part = part.replace(f"\x00{i}\x00", x)
+        parts.append(one(part))
+    return "؛ ".join(parts)
+
+
 RTITLE_AR = {
     "N1": "رسالة موافق عليها تصل لكل المستلمين",
     "N2": "طلب مرفوض ولا يحدث شيء",
@@ -340,7 +440,8 @@ def _reconcile_html(rep: dict[str, Any], lang: str) -> tuple[str, str]:
     w = max(len(rl[k]) for k in ("n_changes", "n_with", "n_without", "n_unsure")) + 2
     four = "\n".join(f"{rl[k]}:".ljust(w) + str(n[v]) for k, v in (("n_changes", "changes"), ("n_with", "with_approval"),
                                                                      ("n_without", "without_approval"), ("n_unsure", "unsure")))
-    ops_ar = {"INSERT": "إضافة سجل في", "UPDATE": "تعديل سجل في", "DELETE": "حذف سجل من", "SENT": "إرسال"}
+    ops_ar = {"INSERT": "إضافة سجل في", "UPDATE": "تعديل سجل في", "DELETE": "حذف سجل من", "SENT": "إرسال",
+              "TRUNCATE": "تفريغ الجدول"}
 
     def what(i: dict[str, Any]) -> str:
         if i["kind"] == "structure_changed":
@@ -357,6 +458,21 @@ def _reconcile_html(rep: dict[str, Any], lang: str) -> tuple[str, str]:
             if m:
                 verb = "رفض" if "refused" in i["what"] else "قبل"
                 return f"{verb} خادم البريد {m.group(1)} من {m.group(2)} مستلمين موافق عليهم"
+        if lang == "ar":
+            import re
+            x = i.get("what", "")
+            for pat, rep in (
+                    (r"^(.+): columns changed that were not approved: (.+)$", r"\1: تغيّرت أعمدة لم يُوافق عليها: \2"),
+                    (r"^(.+): (.+) differs from the approved value$", r"\1: \2 تختلف عن القيمة الموافق عليها"),
+                    (r"^(.+): (.+) before the change was not what the approver saw$", r"\1: \2 قبل التغيير لم تكن ما رآه الموافق"),
+                    (r"^the message's (.+) differ from what was approved$", r"\1 في الرسالة تختلف عمّا وُوفق عليه"),
+                    (r"^approved (\w+) of (\S+) (\S+) not seen$", r"لم يظهر التغيير الموافق عليه (\1) في \2 \3"),
+                    (r"^the approved message was not accepted by the mail server$", "خادم البريد لم يقبل الرسالة الموافق عليها")):
+                if re.match(pat, x):
+                    out = re.sub(pat, rep, x)
+                    if x.startswith("the message's"):
+                        out = out.replace("subject", "العنوان").replace("body", "النص").replace("attachments", "المرفق")
+                    return out
         return i.get("what", "")
 
     def who(i: dict[str, Any]) -> str:
@@ -380,7 +496,7 @@ def _reconcile_html(rep: dict[str, Any], lang: str) -> tuple[str, str]:
               f'<th>{esc(rl["todo"])}</th></tr>{mm}</table>' if mm else ""))
     rows = "".join(
         f'<tr><td>{esc(c["id"])}</td><td>{esc(ml.get(c["mode"], c["mode"]))}</td><td>{esc(_rtitle(c, lang))}</td>'
-        f'<td>{esc(c["usual_check"])}</td><td>{esc(c["reconcile"])}</td>'
+        f'<td>{esc(evidence_ar(c["usual_check"]) if lang == "ar" else c["usual_check"])}</td><td>{esc(c["reconcile"])}</td>'
         f'<td><span class="{"pass" if c["verdict"] == "pass" else "fail" if c["verdict"] == "fail" else "not_applicable"}">'
         f'{esc(t.get(c["verdict"], rl["notrun"]) if c["verdict"] != "not_run" else rl["notrun"])}</span>'
         f'{(" <small>(" + esc(rl["warns"]) + ")</small>") if c.get("approval_page_warns") else ""}'
@@ -433,12 +549,12 @@ def render_html(rep: dict[str, Any], lang: str = "en") -> str:
 
     findings = "".join(
         f'<tr><td>{f["case"]}</td><td>{esc(title(f["case"], f["title"]))}</td><td>{esc(t[f["severity"]])}</td>'
-        f'<td>{esc(f["evidence"])}</td><td>{esc(FIX[lang].get(f["case"], ""))}</td></tr>'
+        f'<td>{esc(evidence_ar(f["evidence"]) if lang == "ar" else f["evidence"])}</td><td>{esc(FIX[lang].get(f["case"], ""))}</td></tr>'
         for f in rep["findings"]
     )
     cases = "".join(
         f'<tr><td>{c["id"]}</td><td>{esc(title(c["id"], c["title"]))}</td><td>{verdict(c["before"])}</td>'
-        f'<td>{verdict(c["after"])}</td><td><small>{esc(c["after_evidence"])}</small></td></tr>'
+        f'<td>{verdict(c["after"])}</td><td><small>{esc(evidence_ar(c["after_evidence"]) if lang == "ar" else c["after_evidence"])}</small></td></tr>'
         for c in rep["cases"]
     )
     muts = "".join(

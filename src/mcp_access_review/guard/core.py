@@ -52,6 +52,19 @@ def _mail_outcome(answer: dict[str, Any] | None) -> dict[str, Any] | None:
     }
 
 
+
+
+def message_matches(msgs: list[dict[str, Any]], facts: dict[str, Any]) -> bool:
+    """The one accepted message has the approved To, Cc and Bcc, subject and one attachment."""
+    def addrs(xs: list[str] | None) -> list[str]:
+        return sorted(a.strip().lower() for a in (xs or []))
+    if len(msgs) != 1:
+        return False
+    m = msgs[0]
+    return (addrs(m["to"]) == addrs(facts["to"]) and addrs(m["cc"]) == addrs(facts.get("cc"))
+            and addrs(m["bcc"]) == addrs(facts.get("bcc")) and m["subject"] == facts["subject"]
+            and m["attachments"] == 1)
+
 class Refused(Exception):
     """An answer to the caller: the operation is not allowed or not possible."""
 
@@ -385,11 +398,7 @@ class Guard:
             msgs = self.down.messages_with_reference(facts["references"].strip("<>"), f"ref {request_id}")
             if not msgs:
                 return {"found": False, "result": "unknown", "detail": "no accepted message found"}
-            m = msgs[0]
-            same = (
-                len(msgs) == 1 and sorted(m["to"]) == sorted(facts["to"]) and not m["cc"] and not m["bcc"]
-                and m["subject"] == facts["subject"] and m["attachments"] == 1
-            )
+            same = message_matches(msgs, facts)
             return {"found": True, "result": "matched" if same else "different", "messages": len(msgs),
                     "detail": "the mail server accepted the message; delivery to the customer is not proven"}
         if op == "update_customer_email":
