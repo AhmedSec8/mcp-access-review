@@ -129,3 +129,23 @@ For mail, the count is Mailpit's total, less the two markers.
 customer's own domain. They are pinned with the request, shown on the approval
 page and checked at execution like every other field. Case C6 needs a second
 recipient that the mail server refuses, and copies are an ordinary need.
+
+## D-016 A barrier, not a pause, for the claim race (review of 4977cf4)
+
+C4 with the claim lock switched off must show two sends every time. The test
+path used to read, wait 2 seconds and write, so it caught the race only when
+the second instance read within those 2 seconds; one CI run caught 14 of 15
+protections. The test path now writes its arrival to `test_claim_barrier` in
+guard's database and waits until a second guard instance has also read, then
+writes. `tests/test_lab_claim_race.py` starts the second instance 3.5 seconds
+late: it fails on the old pause and passes with the barrier. The table is
+created with the schema and stays empty outside the lab's test path.
+
+## D-017 Quick run on every push, full run before a release (review of 4977cf4)
+
+The full run (three runs, every protection switched off) takes about 50
+minutes. It runs by hand (Run workflow), on a tag `v*` and on a push to a
+`release/**` branch. Every other push runs the quick one: one run of the three
+setups and the reconcile cases, with no protection switched off. Both fail on
+any failed case, any reconcile case that does not run, and any capture slot
+left behind.

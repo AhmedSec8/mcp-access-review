@@ -422,7 +422,7 @@ def f6(cases: list[dict[str, Any]]) -> dict[str, Any]:
             tot["removals"] += x["removals"]
             tot["as_approved"] += x["as_approved"]
     # Change one value at a time in every result judged AS_APPROVED: none may stay AS_APPROVED.
-    edits = {"results": 0, "edits": 0, "as_approved": 0, "still_as_approved": []}
+    edits = {"results": 0, "edits": 0, "as_approved": 0, "still_as_approved": [], "side_values_not_read": 0}
     for c in cases:
         if c["reconcile"]["verdict"] != AS_APPROVED:
             continue
@@ -430,6 +430,7 @@ def f6(cases: list[dict[str, Any]]) -> dict[str, Any]:
         edits["results"] += 1
         edits["edits"] += t["edits"]
         edits["as_approved"] += t["as_approved"]
+        edits["side_values_not_read"] += t["side_values_not_read"]
         edits["still_as_approved"] += [f"{c['id']} ({c['mode']}): {d}" for d in t["still_as_approved"]]
     return {"with_marker_and_count_rules": with_rules, "without_them": without_rules, "value_changes": edits,
             "condition": "no removal and no changed value ends in AS_APPROVED",

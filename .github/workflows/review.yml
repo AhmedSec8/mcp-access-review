@@ -1,11 +1,17 @@
 name: review
 
-# Runs the whole story on the fake lab with every change: unit checks, then the
-# lab with the cases in three setups (three runs that must match), every
-# protection switched off in turn, and the reconcile cases (three runs, every
-# change against every approval). Fails if any "after" case fails, if a
-# switched-off protection goes unnoticed, if a reconcile case does not give its
-# expected verdict or does not run, if a capture slot is left, or if runs differ.
+# Two runs on the fake lab.
+#
+# quick, on every push and pull request: unit checks, then the lab once with the
+# cases in three setups and the reconcile cases. No protection is switched off.
+#
+# full, by hand (Run workflow), on a tag v*, or on a push to a release/** branch,
+# before a release: the same with three runs that must match and every protection
+# switched off in turn. About 50 minutes.
+#
+# Both fail if any "after" case fails, if a reconcile case does not give its
+# expected verdict or does not run, if a capture slot is left, or if runs differ;
+# full also fails if a switched-off protection goes unnoticed.
 
 on:
   push:
@@ -36,6 +42,8 @@ jobs:
     needs: unit
     runs-on: ubuntu-24.04
     timeout-minutes: 150
+    env:
+      FULL: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/heads/release/') }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
       - name: Install uv and the fourth MCP server
@@ -46,12 +54,22 @@ jobs:
           echo "$HOME/.local/mcp-server-time/bin" >> "$GITHUB_PATH"
       - name: Environment
         run: bash scripts/env-check.sh
-      - name: Demo on the lab (three setups, protections off, reconcile, report)
+      - name: Demo on the lab
         env:
           MAR_REQUIRE_ALL: "1"
         run: |
           uv sync --frozen
-          uv run --frozen mcp-access-review demo --repeat 3 --out mar-results
+          if [ "$FULL" = "true" ]; then
+            echo "full run: three runs, every protection switched off in turn"
+            uv run --frozen mcp-access-review demo --repeat 3 --keep-lab --out mar-results
+          else
+            echo "quick run: one run, no protection switched off"
+            uv run --frozen mcp-access-review demo --repeat 1 --no-mutation --keep-lab --out mar-results
+          fi
+      - name: Claim race with the lock switched off (needs the lab)
+        env:
+          MAR_LAB_REQUIRED: "1"
+        run: uv run --frozen pytest -q tests/test_lab_claim_race.py
       - name: Review a project this tool was not written for
         run: uv run --frozen mcp-access-review inventory --config examples/other/mar.toml --out mar-results/other-inventory.json
       - name: Keep the results

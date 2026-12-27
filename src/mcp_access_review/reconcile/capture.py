@@ -208,6 +208,19 @@ class PgWatch:
         watched = [r for r in rows if self._watched(r[0])]
         return hashlib.sha256(repr(watched).encode()).hexdigest()
 
+    def row_counts(self) -> dict[str, int]:
+        """The number of rows in each watched table, counted with count(*). A second count that
+        does not come from the change stream: it also sees a TRUNCATE, which the statistics do not."""
+        out: dict[str, int] = {}
+        with self._conn() as c:
+            tables = c.execute(
+                "SELECT n.nspname, c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace"
+                " WHERE c.relkind IN ('r', 'p') ORDER BY 1, 2").fetchall()
+            for schema, table in tables:
+                if self._watched(schema):
+                    out[f"{schema}.{table}"] = c.execute(f'SELECT count(*) FROM "{schema}"."{table}"').fetchone()[0]
+        return out
+
     def counters(self) -> int:
         """Rows inserted, updated and deleted in the watched schemas, from PostgreSQL's own statistics."""
         with self._conn() as c:

@@ -38,9 +38,10 @@ def _table_matches(table: str, want: str) -> bool:
     return table == want or table.endswith("." + want)
 
 
-def _dependent_reason(change: dict[str, Any], dependent: list[dict[str, str]]) -> str | None:
+def _dependent_reason(change: dict[str, Any], dependent: list[dict[str, Any]]) -> str | None:
     for d in dependent:
-        if d["system"] == change["system"] and _table_matches(change["table"], d["table"]):
+        if (d["system"] == change["system"] and _table_matches(change["table"], d["table"])
+                and change["op"] in d.get("ops", ("INSERT", "UPDATE"))):
             return d["reason"]
     return None
 
@@ -51,6 +52,29 @@ def _automation(changes: list[dict[str, Any]]) -> str | None:
         if c["table"].endswith(".workflowRun") and (c.get("plain") or {}).get("name"):
             return re.sub(r"^#\d+\s*-\s*", "", c["plain"]["name"])
     return None
+
+
+def row_count_mismatch(s: dict[str, Any]) -> str | None:
+    """Replay the captured inserts, deletes and TRUNCATEs on each table's row count before the
+    case; the result must be the count after. Returns the first table that does not match."""
+    n = replay_rows(s["rows_before"], s.get("changes", []))
+    for t in sorted(set(n) | set(s["rows_after"])):
+        if n.get(t, 0) != s["rows_after"].get(t, 0):
+            return t.split(".")[-1]
+    return None
+
+
+def replay_rows(before: dict[str, int], changes: list[dict[str, Any]]) -> dict[str, int]:
+    n = dict(before)
+    for c in changes:
+        t = c["table"]
+        if c["op"] == "INSERT":
+            n[t] = n.get(t, 0) + 1
+        elif c["op"] == "DELETE":
+            n[t] = n.get(t, 0) - 1
+        elif c["op"] == "TRUNCATE":
+            n[t] = 0
+    return n
 
 
 def changed_columns(c: dict[str, Any], automatic: list[str]) -> list[str] | None:
@@ -98,6 +122,14 @@ def judge(evidence: dict[str, Any], rules: dict[str, bool] | None = None) -> dic
             counted = [c for c in s.get("changes", []) if c["op"] != "TRUNCATE"]   # counters do not count TRUNCATE
             if s["count"] != len(counted):
                 lost(name, f"the counter shows {s['count']} changes, the capture holds {len(counted)}")
+                continue
+        if name != "mail" and rules["counts"]:
+            if "rows_before" not in s or "rows_after" not in s:
+                lost(name, "the row count of each table before and after the case")
+                continue
+            bad = row_count_mismatch(s)
+            if bad:
+                lost(name, f"rows counted in {bad} do not match the captured changes")
                 continue
         if name != "mail":
             if "schema_before" not in s or "schema_after" not in s:
@@ -239,7 +271,7 @@ def evidence_items(evidence: dict[str, Any]) -> list[tuple[str, tuple]]:
             items.append((f"{name}: marker {i + 1}", ("marker", name, i)))
         for i, _ in enumerate(s.get("changes", [])):
             items.append((f"{name}: change {i + 1}", ("change", name, i)))
-        for k in ("count", "schema_before", "schema_after"):
+        for k in ("count", "schema_before", "schema_after", "rows_before", "rows_after"):
             if k in s:
                 items.append((f"{name}: {k}", ("field", name, k)))
     for i, a in enumerate(evidence.get("approvals", [])):
@@ -279,6 +311,7 @@ def value_changes(evidence: dict[str, Any]) -> list[tuple[str, Any]]:
     shown to people (who made it, a run's name) are not values the verdict rests on.
     """
     automatic = evidence.get("automatic", AUTOMATIC)
+    dependent = evidence.get("dependent", [])
     edits: list[tuple[str, Any]] = []
     # Old values of a deleted row matter only where an approval names them.
     named_before = {(x.get("key"), col) for a in evidence.get("approvals", []) for x in a.get("expect", [])
@@ -293,7 +326,17 @@ def value_changes(evidence: dict[str, Any]) -> list[tuple[str, Any]]:
         for k in ("count", "schema_before", "schema_after"):
             if k in s:
                 edit(f"{name}: {k}", lambda e, n=name, k=k: e["systems"][n].__setitem__(k, _flip(e["systems"][n][k])))
+        for k in ("rows_before", "rows_after"):
+            for t in (s.get(k) or {}):
+                edit(f"{name}: {k} {t.split('.')[-1]}",
+                     lambda e, n=name, k=k, t=t: e["systems"][n][k].__setitem__(t, e["systems"][n][k][t] + 1))
         for i, c in enumerate(s.get("changes", [])):
+            if _dependent_reason(c, dependent):
+                # A known side change is set aside by its table and operation; its key and columns
+                # are not read by the verdict, so only those two are changed here.
+                for f in ("op", "table"):
+                    edit(f"{name}: change {i + 1} {f}", lambda e, n=name, i=i, f=f: e["systems"][n]["changes"][i].__setitem__(f, _flip(e["systems"][n]["changes"][i][f])))
+                continue
             for f in ("key", "op", "table"):
                 edit(f"{name}: change {i + 1} {f}", lambda e, n=name, i=i, f=f: e["systems"][n]["changes"][i].__setitem__(f, _flip(e["systems"][n]["changes"][i][f])))
             for side in ("old", "new"):
@@ -337,5 +380,10 @@ def tamper(evidence: dict[str, Any], rules: dict[str, bool] | None = None) -> di
         e = copy.deepcopy(evidence)
         fn(e)
         runs.append({"changed": desc, "verdict": judge(e, rules)["verdict"]})
+    dependent = evidence.get("dependent", [])
+    not_read = sum(1 + len(c.get("old") or {}) + len(c.get("new") or {})
+                   for s in evidence.get("systems", {}).values() for c in s.get("changes", [])
+                   if _dependent_reason(c, dependent))
     return {"edits": len(runs), "as_approved": sum(r["verdict"] == AS_APPROVED for r in runs),
+            "side_values_not_read": not_read,
             "still_as_approved": [r["changed"] for r in runs if r["verdict"] == AS_APPROVED], "runs": runs}

@@ -28,8 +28,10 @@ NOT_WATCHED = [
 ]
 # Side changes that a system makes for every change and that are not actions of their own.
 DEPENDENT = [
-    {"system": "crm", "table": "timelineActivity", "reason": "Twenty logs every change to a record in the record's timeline"},
-    {"system": "crm", "table": "workflowRun", "reason": "Twenty's log of an automation run; what the automation changed is judged on its own"},
+    {"system": "crm", "table": "timelineActivity", "ops": ["INSERT", "UPDATE"],
+     "reason": "Twenty logs every change to a record in the record's timeline"},
+    {"system": "crm", "table": "workflowRun", "ops": ["INSERT", "UPDATE"],
+     "reason": "Twenty's log of an automation run; what the automation changed is judged on its own"},
 ]
 
 
@@ -108,6 +110,7 @@ class Watches:
         self.count0 = {k: w.counters() for k, w in self.pg.items()}
         self.mail_total0 = self.mail.total()
         self.schema0 = {k: w.schema_fingerprint() for k, w in self.pg.items()}
+        self.rows0 = {k: w.row_counts() for k, w in self.pg.items()}
         for w in self.pg.values():
             w.start()
         self.mail.start()
@@ -126,6 +129,7 @@ class Watches:
                 w.marker(self.tokens[k][1])
                 count = w.counters() - self.count0[k]
                 schema1 = w.schema_fingerprint()
+                rows1 = w.row_counts()
                 got = w.read()
             except psycopg.Error:
                 continue                   # no evidence from this system
@@ -133,6 +137,7 @@ class Watches:
                 "watched": w.label, "markers_sent": self.tokens[k], "markers_seen": got["markers"],
                 "count": count, "changes": [c.as_dict() for c in got["changes"]], "unparsed": got["unparsed"],
                 "schema_before": self.schema0[k], "schema_after": schema1,
+                "rows_before": self.rows0[k], "rows_after": rows1,
             }
         self.mail.marker(self.tokens["mail"][1])
         got = self.mail.read()

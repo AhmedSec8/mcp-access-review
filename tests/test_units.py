@@ -112,7 +112,8 @@ def _ev(changes=None, approvals=None, count=None, seen=True):
         d = {"markers_sent": ["a", "b"], "markers_seen": ["a", "b"] if seen else ["a"], "changes": ch, "unparsed": 0,
              "count": len(ch) if count is None else count}
         if name != "mail":
-            d.update(schema_before="s", schema_after="s")
+            from mcp_access_review.reconcile.match import replay_rows
+            d.update(schema_before="s", schema_after="s", rows_before={}, rows_after=replay_rows({}, ch))
         return d
     return {"systems": {n: sysd(n, [c for c in changes if c["system"] == n]) for n in ("business", "crm", "mail")},
             "approvals": approvals or [], "dependent": DEPENDENT}

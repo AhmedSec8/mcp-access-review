@@ -13,15 +13,33 @@ runs it too and puts its numbers at the top of the report.
 
 | System | How | What is kept |
 |---|---|---|
-| Business database (PostgreSQL) | a logical decoding slot (`test_decoding`), schema `public` | table, operation, row id, a short hash of each column |
-| Twenty (its PostgreSQL) | a logical decoding slot, every `workspace_*` schema | the same, plus who made the change: `createdBySource` / `updatedBySource` (`API`, `WORKFLOW`, ...) and the key's name |
-| Mail | Mailpit's API | message id, number of recipients, hashes of the recipient addresses and the subject |
+| Business database (PostgreSQL) | a logical decoding slot (`test_decoding`), schema `public`, tables set to `REPLICA IDENTITY FULL` | table, operation, row id, a short hash of each column before and after |
+| Twenty (its PostgreSQL) | a logical decoding slot, every `workspace_*` schema, tables set to `REPLICA IDENTITY FULL` | the same, plus who made the change: `createdBySource` / `updatedBySource` (`API`, `WORKFLOW`, ...) and the key's name |
+| Mail | Mailpit's API | message id, number of recipients, hashes of the recipient addresses, the subject, the text and the SHA-256 of each attachment |
 
 The slot sees every committed row change, also a row that was added and removed
 at once, which a before/after comparison cannot see (case F2). Column values are
 not stored: each becomes a 16-character SHA-256 prefix, which is enough to check
 that an approved value arrived. The only plain values are row ids, status,
 who-made-it columns and the name of an automation run.
+
+Each captured change is one event and is judged on its own: one approval
+accounts for one event. An approved update must change exactly the approved
+columns, to the approved values; the columns compared are every column whose
+value differs before and after, less the columns the system changes by itself
+on every update (`AUTOMATIC` in `reconcile/match.py`: in Twenty `updatedAt`,
+`updatedBySource`, `updatedByWorkspaceMemberId`, `updatedByName`,
+`updatedByContext` and `searchVector`; none in the business database). Where
+the approver saw a value before the change (the current email, the invoice
+status), that value is checked too.
+
+What `test_decoding` prints, found by running it: with `REPLICA IDENTITY FULL`
+an update prints `old-key:` with the old values and `new-tuple:` with the new
+ones; the old side leaves out columns that were null, so a column missing there
+is read as null; an unchanged large value prints as `unchanged-toast-datum` and
+is read as its old value. A line that the parser does not understand makes that
+system `UNKNOWN` (it is counted, never skipped). `TRUNCATE` prints with no rows
+and is a change without approval.
 
 ## Proving the capture was working
 
@@ -106,12 +124,29 @@ also starts: Create company when adding a new person".
 | C5 | sent, but the Sent copy is not saved | sent once, not sent again |
 | C6 | one recipient accepted and another refused | partly carried out |
 | C7 | the tool answers without error and nobody received it | not carried out |
-| F6 | take each piece of saved evidence away and judge again | no removal ends in `AS_APPROVED` |
+| R1 | a table is emptied with `TRUNCATE` | `NOT_AS_APPROVED` |
+| R2 | another column changes with the approved one | `NOT_AS_APPROVED`, names the column |
+| R3 | the approved record is changed a second time | `NOT_AS_APPROVED`, the second change has no approval |
+| R4 | a second, unapproved change to the same person in Twenty | `NOT_AS_APPROVED` |
+| R5 | the approved recipient gets a message with another subject and text | `NOT_AS_APPROVED`, names subject and body |
+| F6 | take each piece of saved evidence away, and change each value in it, and judge again | no removal and no changed value ends in `AS_APPROVED` |
 
 N1 and F1 also run in the three setups: before (each server as its
 documentation shows), fewer rights without guard (the limited database user,
 the restricted mail settings and Twenty's guard role) and after (fewer rights
 and guard). The cases A to E run in the same three setups.
+
+R1 to R5 come from Ahmed's review of commit 4977cf4, where each of them was
+judged `AS_APPROVED`. `tests/test_review_fixes.py` holds the same five on
+captured lines; run against 4977cf4, those tests fail.
+
+F6 has two parts. Removal takes away one piece of evidence at a time. Value
+change works on every result judged `AS_APPROVED` and changes one value at a
+time: a change's key, operation, table or any old or new column value (not the
+automatic columns, and not a deleted row's old values that no approval names),
+a marker, a count, a structure fingerprint, and each value of the approval
+(key, operation, table, message id, recipients, subject, text, attachment,
+approved and earlier values). The verdict must leave `AS_APPROVED` every time.
 
 F6 keeps each system's change count next to its changes. Without the count,
 removing the one change that had no approval would hide the problem; the report

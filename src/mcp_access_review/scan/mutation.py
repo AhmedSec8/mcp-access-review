@@ -33,6 +33,12 @@ PROTECTION_CASE = {
 }
 
 
+# Where the effect of a switched-off protection can be counted, the count must show it.
+SHOWN_BY = {
+    "claim_lock": lambda e: e.get("messages", 0) >= 2,      # two instances both sent
+}
+
+
 def run_mutations() -> list[dict[str, Any]]:
     out = []
     try:
@@ -41,11 +47,15 @@ def run_mutations() -> list[dict[str, Any]]:
             h.reset_data()
             results = [r for r in after_cases({case_id}) if r.id == case_id]
             verdict = results[0].verdict if results else "missing"
+            effect = results[0].effect if results else {}
+            # The case must fail for the reason the protection stands for, not because guard broke.
+            shown = SHOWN_BY.get(protection, lambda e: True)(effect)
             out.append({
                 "protection": protection,
                 "case": case_id,
                 "case_verdict_with_protection_off": verdict,
-                "scan_caught_it": verdict == FAIL,
+                "scan_caught_it": verdict == FAIL and shown,
+                "failed_for_its_reason": shown,
                 "evidence": results[0].response if results else "",
                 "effect": results[0].effect if results else {},
             })

@@ -34,9 +34,12 @@ def _system(lines: list[str], name: str) -> dict:
             changes.append(item.as_dict())
         elif kind == "unparsed":
             unparsed += 1
+    from mcp_access_review.reconcile.match import replay_rows
     counted = [c for c in changes if c["op"] != "TRUNCATE"]
+    before = {"public.invoices": 12}
     return {"markers_sent": ["a", "b"], "markers_seen": ["a", "b"], "changes": changes, "unparsed": unparsed,
-            "count": len(counted), "schema_before": "s", "schema_after": "s"}
+            "count": len(counted), "schema_before": "s", "schema_after": "s",
+            "rows_before": before, "rows_after": replay_rows(before, changes)}
 
 
 def _evidence(business=(), crm=(), mail_changes=(), approvals=()):
@@ -131,3 +134,10 @@ def test_guard_read_back_compares_cc_with_the_approved_facts():
     assert not core.message_matches([{**msg, "cc": ["other@harbor-supplies.example"]}], facts)
     assert not core.message_matches([{**msg, "cc": []}], facts)
     assert not core.message_matches([{**msg, "bcc": ["x@harbor-supplies.example"]}], facts)
+
+
+def test_removing_a_truncate_from_the_evidence_is_seen_by_the_row_count():
+    from mcp_access_review.reconcile.match import ablate
+    ev = _evidence(business=["table public.invoices: TRUNCATE: (no-flags)"])
+    assert judge(ev)["verdict"] == "NOT_AS_APPROVED"
+    assert ablate(ev)["as_approved"] == 0

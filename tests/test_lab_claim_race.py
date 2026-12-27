@@ -4,6 +4,7 @@ skipped without it. CI runs it in the lab job, after the lab is up."""
 
 from __future__ import annotations
 
+import os
 import threading
 import time
 import uuid
@@ -17,9 +18,12 @@ def _store():
         from mcp_access_review.scan.harness import env_value
         url = f"postgresql://postgres:{env_value('DATA_DB_SUPERUSER_PASSWORD')}@127.0.0.1:5433/guard"
         s = Store(url)
-        s.migrate()
+        with s.conn() as c:         # guard creates this table with its own user when it starts
+            c.execute("SELECT 1 FROM test_claim_barrier LIMIT 1")
         return s
     except Exception as e:          # no lab here
+        if os.environ.get("MAR_LAB_REQUIRED") == "1":
+            raise
         pytest.skip(f"the lab's guard database is not reachable: {type(e).__name__}")
 
 
