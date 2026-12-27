@@ -8,11 +8,12 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import socket
 
 # Set by the python base image; they are not credentials.
 NOT_SECRETS = {"GPG_KEY", "PYTHON_SHA256"}
-SECRET_WORDS = ("KEY", "TOKEN", "SECRET", "PASSWORD", "PASS", "URI", "DSN", "CREDENTIAL")
+SECRET_WORDS = ("KEY", "TOKEN", "SECRET", "PASSWORD", "PASS", "URI", "URL", "DSN", "CREDENTIAL", "DATABASE", "CONN")
 TARGETS = {
     "business database (data-db:5432)": ("data-db", 5432),
     "Twenty (twenty-server:3000)": ("twenty-server", 3000),
@@ -37,7 +38,10 @@ def reachable(host: str, port: int) -> bool:
 
 
 def main() -> None:
-    secrets = sorted(k for k in os.environ if k not in NOT_SECRETS and any(w in k.upper() for w in SECRET_WORDS))
+    secrets = sorted(
+        k for k, v in os.environ.items()
+        if k not in NOT_SECRETS and (any(w in k.upper() for w in SECRET_WORDS) or re.search(r"://[^/@\s]+:[^/@\s]*@", v))
+    )
     report = {
         "secret_env_names": secrets,
         "reachable": {name: reachable(h, p) for name, (h, p) in TARGETS.items()},

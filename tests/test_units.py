@@ -86,3 +86,17 @@ def test_protections_cannot_be_switched_off_without_test_hooks(monkeypatch):
     assert not disabled("approval_required")
     monkeypatch.setenv("MAR_TEST_HOOKS", "1")
     assert disabled("approval_required")
+
+
+def test_duplicate_tool_name_never_matches_lock():
+    from mcp_access_review.inventory import diff_lock, lock_from
+    inv = {"tools": [{"server": "s", "name": "t", "fingerprint": "a"}]}
+    lock = lock_from(inv)
+    twice = {"tools": [{"server": "s", "name": "t", "fingerprint": "b"}, {"server": "s", "name": "t", "fingerprint": "a"}]}
+    assert diff_lock(twice, lock)["changed"] == ["s.t"]
+
+
+def test_server_text_is_printed_without_control_characters():
+    from mcp_access_review.inventory import _safe
+    assert "\x1b" not in _safe("delete_x\x1b[8m hidden")
+    assert _safe("plain") == "plain"

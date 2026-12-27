@@ -111,10 +111,17 @@ def inventory(project: Project) -> dict[str, Any]:
 
 
 def lock_from(inv: dict[str, Any]) -> dict[str, dict[str, str]]:
-    lock: dict[str, dict[str, str]] = {}
+    grouped: dict[str, dict[str, list[str]]] = {}
     for t in inv["tools"]:
-        lock.setdefault(t["server"], {})[t["name"]] = t["fingerprint"]
-    return lock
+        grouped.setdefault(t["server"], {}).setdefault(t["name"], []).append(t["fingerprint"])
+    # A name listed twice can never match a reviewed fingerprint.
+    return {s: {n: fps[0] if len(fps) == 1 else "duplicate:" + ",".join(sorted(fps)) for n, fps in names.items()}
+            for s, names in grouped.items()}
+
+
+def _safe(text: object) -> str:
+    """Text from a server, with control characters shown escaped so they cannot rewrite the terminal."""
+    return "".join(c if c.isprintable() else repr(c)[1:-1] for c in str(text))
 
 
 def diff_lock(inv: dict[str, Any], lock: dict[str, dict[str, str]]) -> dict[str, list[str]]:
@@ -147,7 +154,7 @@ def print_summary(inv: dict[str, Any]) -> None:
     if inv["mismatches"]:
         print(f"\nWhat tools say about themselves vs. what they do ({len(inv['mismatches'])}):")
         for m in inv["mismatches"]:
-            print(f"  {m['server']}.{m['tool']}: {'; '.join(i for i in m['issues'] if i != 'no annotations')}")
+            print(f"  {_safe(m['server'])}.{_safe(m['tool'])}: {_safe('; '.join(i for i in m['issues'] if i != 'no annotations'))}")
 
 
 def save(inv: dict[str, Any], out: Path) -> None:

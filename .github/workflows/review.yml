@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
       - name: Install uv
         run: pip install --user uv==0.11.32
       - name: Unit checks
@@ -35,11 +35,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
       - name: Install uv and the fourth MCP server
         run: |
           pip install --user uv==0.11.32
-          uv tool install mcp-server-time==2026.12.25
+          uv venv "$HOME/.local/mcp-server-time"
+          uv pip install --python "$HOME/.local/mcp-server-time/bin/python" --require-hashes -r examples/other/requirements.lock.txt
+          echo "$HOME/.local/mcp-server-time/bin" >> "$GITHUB_PATH"
       - name: Environment
         run: bash scripts/env-check.sh
       - name: Demo on the lab (before, after, protections off, report)
@@ -50,7 +52,7 @@ jobs:
         run: uv run --frozen mcp-access-review inventory --config examples/other/mar.toml --out mar-results/other-inventory.json
       - name: Keep the results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         with:
           name: mar-results
           path: mar-results/

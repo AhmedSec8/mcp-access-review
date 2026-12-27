@@ -28,6 +28,10 @@ def mar_home() -> Path:
 def state_dir() -> Path:
     path = mar_home()
     path.mkdir(mode=0o700, parents=True, exist_ok=True)
+    st = path.stat()
+    if st.st_uid != os.getuid():
+        raise SystemExit(f"{path} belongs to another user; set MAR_HOME to a folder of your own")
+    path.chmod(0o700)
     return path
 
 

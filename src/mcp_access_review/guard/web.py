@@ -171,7 +171,9 @@ def build_app() -> Starlette:
         if not _same_origin(request) or not hmac.compare_digest(str(form.get("csrf", "")), request.cookies.get(LOGIN_COOKIE, "-")):
             return _headers(Response("forbidden", status_code=403))
         email = str(form.get("email", "")).strip().lower()
-        if not store.check_login(email, str(form.get("password", ""))):
+        ok = store.check_login(email, str(form.get("password", "")))
+        emp = guard.employee(email) if ok else None
+        if not ok or not emp or not emp.active:
             store.event(None, email or "-", "login_failed")
             return await login_form(request, error="1")
         sid, _ = store.new_session(email)
@@ -229,7 +231,7 @@ def build_app() -> Starlette:
         t = TEXT[lang]
         emp = guard.employee(s["employee"])
         row = store.get(request.path_params["rid"])
-        if not emp or not row or row["tenant_id"] != emp.tenant_id:
+        if not emp or not emp.active or not row or row["tenant_id"] != emp.tenant_id:
             return _headers(_page(request, "<p>404</p>", 404))
         labels = FIELD_LABELS[lang]
         facts = row["facts"]

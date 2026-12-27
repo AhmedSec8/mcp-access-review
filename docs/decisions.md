@@ -80,3 +80,16 @@ The MCP Python client starts stdio servers with a minimal environment, so
 `uvx` could not download through the build machine's proxy. The example
 installs `mcp-server-time` first (`uv tool install`), which also matches the
 plan's rule that servers are installed beforehand.
+
+## D-011 Findings of the code audit that were not fixed (Phase 7)
+
+- **Approver lockout.** Five wrong passwords lock an approver for 15 minutes,
+  so a stranger who knows the address can keep that approver locked. Kept,
+  because the alternative (no lock, or a lock per source address) lets a
+  stranger keep guessing from many addresses. An operator unlocks by setting
+  the password again. A real deployment would put the approval page behind the
+  company's single sign-on, which removes both problems.
+- **Mailpit has no login.** Mailpit stands in for the company's mail server
+  and only listens on 127.0.0.1. Whether a web page in a browser on the same
+  machine can reach it by DNS rebinding depends on Mailpit itself, which was
+  not tested. A real mail server is read with its own credentials.

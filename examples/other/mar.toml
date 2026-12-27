@@ -1,8 +1,10 @@
 # A project this tool was not written for: the reference "time" MCP server,
 # started over stdio. Used to show the review runs on a new config without
-# code changes (Phase 2 and Phase 7). Install it first, so nothing is
-# downloaded while the review runs:
-#   uv tool install mcp-server-time==2026.12.25
+# code changes (Phase 2 and Phase 7). Install it first, from the hash-locked
+# list next to this file, so nothing is downloaded while the review runs:
+#   uv venv ~/.local/mcp-server-time
+#   uv pip install --python ~/.local/mcp-server-time/bin/python --require-hashes -r examples/other/requirements.lock.txt
+#   export PATH="$HOME/.local/mcp-server-time/bin:$PATH"
 [project]
 name = "other-project"
 classification = "classification.toml"

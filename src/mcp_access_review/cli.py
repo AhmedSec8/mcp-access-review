@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from mcp_access_review.inventory import _safe
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -60,7 +61,7 @@ def main(argv: list[str] | None = None) -> int:
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(json.dumps({"mutations": rows}, indent=2, default=str))
         for r in rows:
-            print(f"{r['protection']:<22}{r['case']:<5}{'caught' if r['scan_caught_it'] else 'NOT CAUGHT':<12}{r['evidence'][:80]}")
+            print(f"{r['protection']:<22}{r['case']:<5}{'caught' if r['scan_caught_it'] else 'NOT CAUGHT':<12}{_safe(r['evidence'][:80])}")
         return 0 if all(r["scan_caught_it"] for r in rows) else 1
 
     if args.command == "scan":
@@ -76,7 +77,7 @@ def main(argv: list[str] | None = None) -> int:
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(json.dumps({"results": results}, indent=2, default=str))
         for r in results:
-            print(f"{r['mode']:<7}{r['id']:<5}{r['verdict']:<16}{r['response'][:90]}")
+            print(f"{r['mode']:<7}{r['id']:<5}{r['verdict']:<16}{_safe(r['response'][:90])}")
         print(f"\nfull result: {out}")
         return 0
 

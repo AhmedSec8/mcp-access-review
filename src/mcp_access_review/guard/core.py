@@ -100,6 +100,14 @@ class Guard:
         if not disabled("role_check") and not self.policy.can_request(emp.role, op):
             raise Refused(f"role {emp.role} may not request {op}")
 
+    def _invoice_path(self, tenant_id: str, file_name: str) -> Path:
+        """The file must stay inside this tenant's own invoice folder, whatever the database says."""
+        base = (self.invoices / tenant_id).resolve()
+        path = (self.invoices / file_name).resolve()
+        if not path.is_relative_to(base):
+            raise Refused("the invoice file is outside this company's invoice folder")
+        return path
+
     # ---- read-only work ----
     async def list_customers(self, emp: Employee) -> list[dict[str, Any]]:
         self._need_read(emp, "customers")
@@ -132,7 +140,7 @@ class Guard:
         person = await self.down.person(inv["tenant_id"], inv["crm_id"])
         if not person or not person["emails"]["primaryEmail"]:
             raise Refused("the customer has no email address in the CRM")
-        original = self.invoices / inv["file_name"]
+        original = self._invoice_path(inv["tenant_id"], inv["file_name"])
         tenant = self.down.config.tenant(inv["tenant_id"])
         facts = {
             "tenant_id": inv["tenant_id"],
@@ -183,7 +191,9 @@ class Guard:
         )
         if not rows:
             raise Refused("this customer has no void invoices in your company")
-        names = await self.down.sql(f"SELECT name FROM customers WHERE id = '{cid}'")
+        if not all(INVOICE_ID.match(str(r["id"])) for r in rows):
+            raise Refused("an invoice number in the database is not in the expected format")
+        names = await self.down.sql(f"SELECT name FROM customers WHERE id = '{cid}' AND {self._scope(emp)}")
         return {
             "tenant_id": rows[0]["tenant_id"],
             "customer_id": cid,
@@ -213,7 +223,7 @@ class Guard:
             snap_dir = self.snapshots / request_id
             snap_dir.mkdir(parents=True)
             snap = snap_dir / Path(facts["attachment"]["file_name"]).name
-            shutil.copyfile(self.invoices / facts["attachment"]["file_name"], snap)
+            shutil.copyfile(self._invoice_path(facts["tenant_id"], facts["attachment"]["file_name"]), snap)
             snap.chmod(0o644)
             snap_dir.chmod(0o755)
             if _sha256(snap) != facts["attachment"]["sha256"]:
@@ -232,6 +242,9 @@ class Guard:
     def get_request(self, emp: Employee, request_id: str) -> dict[str, Any]:
         row = self.store.get(str(request_id))
         if not row or (row["tenant_id"] != emp.tenant_id and not disabled("tenant_scope")):
+            raise Refused("no such request")
+        data = "customers" if row["operation"] == "update_customer_email" else "invoices"
+        if row["requester"] != emp.email and not self.policy.can_read(emp.role, data):
             raise Refused("no such request")
         return {k: row[k] for k in ("id", "operation", "status", "facts", "requester", "approver", "outcome")}
 
@@ -259,6 +272,12 @@ class Guard:
         approver = self.employee(approver_email)
         if not row or not approver or row["tenant_id"] != approver.tenant_id:
             raise Refused("no such request")
+        if not approver.active:
+            raise Refused("you are not an active employee")
+        if not self.policy.can_approve(approver.role, row["operation"]):
+            raise Refused(f"role {approver.role} may not decide on {row['operation']}")
+        if row["requester"] == approver.email:
+            raise Refused("you cannot decide on your own request")
         if not self.store.reject(request_id, approver.email):
             raise Refused("request is no longer pending")
         self.store.event(request_id, approver.email, "rejected")
@@ -302,7 +321,7 @@ class Guard:
                 now_to = [person["emails"]["primaryEmail"]] if person else []
                 if now_to != facts["to"] and not disabled("recheck_recipient"):
                     return "the customer's email address changed after approval"
-                original = self.invoices / facts["attachment"]["file_name"]
+                original = self._invoice_path(facts["tenant_id"], facts["attachment"]["file_name"])
                 if (not original.exists() or _sha256(original) != facts["attachment"]["sha256"]) and not disabled("recheck_file"):
                     return "the invoice file changed after approval"
                 if _sha256(Path(facts["attachment"]["snapshot"])) != facts["attachment"]["sha256"]:
@@ -360,7 +379,9 @@ class Guard:
                 return {"found": False, "result": "unknown", "detail": "the record still has the old address"}
             return {"found": True, "result": "different", "detail": "the record has a third address"}
         if op == "delete_void_invoices":
-            ids = ", ".join(f"'{i}'" for i in facts["invoice_ids"])
+            ids = ", ".join(f"'{i}'" for i in facts["invoice_ids"] if INVOICE_ID.match(str(i)))
+            if not ids:
+                return {"found": False, "result": "unknown", "detail": "no valid invoice number to read back"}
             left = await self.down.sql(f"SELECT id FROM invoices WHERE id IN ({ids})")
             if not left:
                 return {"found": True, "result": "matched"}
@@ -376,6 +397,8 @@ class Guard:
         op, facts, rid = row["operation"], row["facts"], row["id"]
         if self._fault(rid, "crash_before_execute"):
             os._exit(70)
+        if not disabled("claim_lock") and not self.store.renew_lease(rid, self.claimer):
+            raise Refused("another guard instance took over this request")
         try:
             await self._act(op, act_facts or facts)
             if self._fault(rid, "lose_reply"):
@@ -411,6 +434,11 @@ class Guard:
             return {"request_id": rid, "status": "executed", "effect": effect, "recovered": True}
         conclusive = self.down.config.data.get("conclusive_reads", {}).get(self.policy.operations[op].system, False)
         if allow_retry and conclusive:
+            reason = await self._recheck(row)
+            if reason:
+                self.store.finish(rid, "refused", {"reason": reason, "effect": effect})
+                self.store.event(rid, self.claimer, "refused", {"reason": reason})
+                return {"request_id": rid, "status": "refused", "reason": reason}
             self.store.event(rid, self.claimer, "recovered_retry", {"reason": "conclusive read found nothing"})
             return await self._act_and_record(row)
         self.store.finish(rid, "unknown", {"effect": effect, "note": "a person must check the system and decide"})

@@ -43,15 +43,35 @@ async def session(spec: ServerSpec, timeout: float = 60) -> AsyncIterator[Client
         raise ValueError(f"unknown transport {spec.transport!r} for server {spec.name}")
 
 
+MAX_PAGES = 100
+MAX_TOOLS = 10_000
+
+
 async def list_tools(s: ClientSession) -> list[Any]:
+    """All pages of tools/list, with limits: a server that never stops paging is an error, not a hang."""
     tools: list[Any] = []
     cursor = None
-    while True:
+    seen: set[str] = set()
+    for _ in range(MAX_PAGES):
         page = await (s.list_tools(cursor=cursor) if cursor else s.list_tools())
         tools.extend(page.tools)
+        if len(tools) > MAX_TOOLS:
+            raise RuntimeError(f"server listed more than {MAX_TOOLS} tools")
         cursor = page.next_cursor
         if not cursor:
             return tools
+        if cursor in seen:
+            raise RuntimeError("server repeated a tools/list cursor")
+        seen.add(cursor)
+    raise RuntimeError(f"server kept paging past {MAX_PAGES} pages")
+
+
+def fingerprints(tools: list[Any]) -> dict[str, str]:
+    """One fingerprint per name. A name listed twice gets a marker, so it can never match a reviewed fingerprint."""
+    out: dict[str, list[str]] = {}
+    for t in tools:
+        out.setdefault(t.name, []).append(tool_fingerprint(t))
+    return {n: fps[0] if len(fps) == 1 else "duplicate:" + ",".join(sorted(fps)) for n, fps in out.items()}
 
 
 def tool_fingerprint(tool: Any) -> str:

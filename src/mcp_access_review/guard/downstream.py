@@ -16,7 +16,7 @@ from typing import Any
 import httpx2
 
 from mcp_access_review.guard.hooks import disabled
-from mcp_access_review.mcpconn import ServerSpec, call, list_tools, session, tool_fingerprint
+from mcp_access_review.mcpconn import ServerSpec, call, fingerprints, list_tools, session
 
 
 class DownstreamError(RuntimeError):
@@ -76,7 +76,7 @@ class Downstream:
         async with session(self._spec(server, tenant_id)) as s:
             if not disabled("tool_lock"):
                 reviewed = self.config.reviewed(server, tenant_id)
-                live = {t.name: tool_fingerprint(t) for t in await list_tools(s)}
+                live = fingerprints(await list_tools(s))
                 if tool not in reviewed:
                     locked = f"{server}.{tool} has not been reviewed; it stays locked"
                 elif live.get(tool) != reviewed[tool]:

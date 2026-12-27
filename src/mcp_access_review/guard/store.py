@@ -85,6 +85,9 @@ def verify_password(password: str, stored: str) -> bool:
     return hmac.compare_digest(digest.hex(), digest_hex)
 
 
+_DUMMY_HASH = hash_password("timing-equaliser")
+
+
 class Store:
     def __init__(self, url: str) -> None:
         self.url = url
@@ -161,7 +164,7 @@ class Store:
         with self.conn() as c:
             if atomic:
                 return c.execute(
-                    "UPDATE requests SET status = 'executing', claimed_by = %s, lease_until = now() + interval '60 seconds',"
+                    "UPDATE requests SET status = 'executing', claimed_by = %s, lease_until = now() + interval '5 minutes',"
                     " attempts = attempts + 1 WHERE id = %s AND status = ANY(%s) RETURNING *",
                     (claimer, request_id, list(allowed_statuses)),
                 ).fetchone()
@@ -174,7 +177,7 @@ class Store:
 
             time.sleep(0.3)
             c.execute(
-                "UPDATE requests SET status = 'executing', claimed_by = %s, lease_until = now() + interval '60 seconds',"
+                "UPDATE requests SET status = 'executing', claimed_by = %s, lease_until = now() + interval '5 minutes',"
                 " attempts = attempts + 1 WHERE id = %s",
                 (claimer, request_id),
             )
@@ -184,11 +187,21 @@ class Store:
         """Take over an 'executing' request whose owner died (lease over, or my own earlier boot)."""
         with self.conn() as c:
             return c.execute(
-                "UPDATE requests SET claimed_by = %s, lease_until = now() + interval '60 seconds'"
+                "UPDATE requests SET claimed_by = %s, lease_until = now() + interval '5 minutes'"
                 " WHERE id = %s AND status = 'executing'"
                 " AND (lease_until < now() OR (claimed_by LIKE %s AND claimed_by <> %s)) RETURNING *",
                 (claimer, request_id, my_prefix + "/%", claimer),
             ).fetchone()
+
+    def renew_lease(self, request_id: str, claimer: str) -> bool:
+        """Right before acting: extend the lease, and stop if another instance has taken the request over."""
+        with self.conn() as c:
+            row = c.execute(
+                "UPDATE requests SET lease_until = now() + interval '5 minutes'"
+                " WHERE id = %s AND status = 'executing' AND claimed_by = %s RETURNING id",
+                (request_id, claimer),
+            ).fetchone()
+            return row is not None
 
     def stale_executing(self, my_prefix: str, claimer: str) -> list[str]:
         with self.conn() as c:
@@ -240,10 +253,8 @@ class Store:
                 "SELECT password_hash, failed, locked_until > now() AS locked FROM approver_logins WHERE employee = %s",
                 (employee,),
             ).fetchone()
-            if not row:
-                verify_password(password, hash_password("timing-equaliser"))
-                return False
-            if row["locked"]:
+            if not row or row["locked"]:
+                verify_password(password, _DUMMY_HASH)  # same work as a real check, so timing tells nothing
                 return False
             if verify_password(password, row["password_hash"]):
                 c.execute("UPDATE approver_logins SET failed = 0, locked_until = NULL WHERE employee = %s", (employee,))
