@@ -128,11 +128,11 @@ def build_server(guard: Guard) -> MCPServer:
     return mcp
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, default=8200)
-    parser.add_argument("--host", default="0.0.0.0")
-    args = parser.parse_args()
+    parser.add_argument("--host", default="0.0.0.0" if argv is None else "127.0.0.1")
+    args = parser.parse_args(argv)
     guard = build_guard()
     recovered = asyncio.run(guard.recover_on_start())
     for r in recovered:

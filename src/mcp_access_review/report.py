@@ -488,3 +488,52 @@ def write(out_dir: Path, rep: dict[str, Any], lang: str) -> list[Path]:
         p.write_text(render_html(rep, lg))
         paths.append(p)
     return paths
+
+
+REVIEW = {
+    "en": {"title": "MCP Access Review: tools of {p}", "tools": "Tools", "server": "Server", "effects": "By effect",
+           "unreviewed": "Tools nobody has reviewed yet: {n}. Write what each one does in classification.toml.",
+           "mismatch": "What tools say about themselves vs. what they do", "changed": "Changed since the review",
+           "new": "New", "chg": "Changed", "removed": "Removed", "nolock": "No reviewed list yet: run with --write-lock after the review.",
+           "generated": "Generated {d}."},
+    "ar": {"title": "مراجعة صلاحيات MCP: أدوات {p}", "tools": "الأدوات", "server": "الخادم", "effects": "حسب الأثر",
+           "unreviewed": "أدوات لم يراجعها أحد بعد: {n}. اكتب ما تفعله كل أداة في classification.toml.",
+           "mismatch": "ما تقوله الأدوات عن نفسها مقابل ما تفعله", "changed": "ما تغيّر منذ المراجعة",
+           "new": "جديدة", "chg": "متغيرة", "removed": "محذوفة", "nolock": "لا توجد قائمة مراجعة بعد: شغّل مع --write-lock بعد المراجعة.",
+           "generated": "أُنشئ في {d}."},
+}
+
+
+def write_review(out_dir: Path, inv: dict[str, Any], diff: dict[str, list[str]] | None, lang: str) -> list[Path]:
+    """`run`: the review of a project's own servers, as HTML, from inventory.json."""
+    esc = html.escape
+    paths = []
+    for lg in (["en", "ar"] if lang == "both" else [lang]):
+        t = REVIEW[lg]
+        rows = "".join(f"<tr><td>{esc(n)}</td><td>{s.get('tools', '-')}</td>"
+                       f"<td>{esc(s.get('error') or ', '.join(f'{k} {v}' for k, v in s.get('by_effect', {}).items()))}</td></tr>"
+                       for n, s in inv["servers"].items())
+        mism = "".join(f"<tr><td>{esc(m['server'])}.{esc(m['tool'])}</td><td>{esc('; '.join(i for i in m['issues'] if i != 'no annotations'))}</td></tr>"
+                       for m in inv["mismatches"])
+        unrev = sum(1 for x in inv["tools"] if x["effect"] == "unreviewed")
+        if diff is None:
+            ch = f"<p>{esc(t['nolock'])}</p>"
+        else:
+            ch = "".join(f"<p><strong>{esc(t[k2])}:</strong> {esc(', '.join(diff[k]) or '-')}</p>"
+                         for k, k2 in (("new", "new"), ("changed", "chg"), ("removed", "removed")))
+        doc = f"""<!doctype html>
+<html lang="{lg}" dir="{'rtl' if lg == 'ar' else 'ltr'}"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>{esc(t['title'].format(p=inv['project']))}</title>
+<style>{CSS}</style></head><body><main>
+<h1>{esc(t['title'].format(p=inv['project']))}</h1>
+<p class="answer">{esc(t['unreviewed'].format(n=unrev))}</p>
+<h2>{esc(t['tools'])}</h2><table><tr><th>{esc(t['server'])}</th><th>{esc(t['tools'])}</th><th>{esc(t['effects'])}</th></tr>{rows}</table>
+<h2>{esc(t['mismatch'])}</h2><table>{mism}</table>
+<h2>{esc(t['changed'])}</h2>{ch}
+<p><small>{esc(t['generated'].format(d=datetime.now(UTC).isoformat(timespec='seconds')))}</small></p>
+</main></body></html>
+"""
+        p = out_dir / f"review.{lg}.html"
+        p.write_text(doc)
+        paths.append(p)
+    return paths

@@ -30,6 +30,21 @@ def main(argv: list[str] | None = None) -> int:
     mu = sub.add_parser("mutate", help="switch off each guard protection in turn and check its case turns red")
     mu.add_argument("--out", default="results/mutation.json")
 
+    it = sub.add_parser("init", help="read your MCP client file and write a first mar.toml, classification and policy")
+    it.add_argument("--dir", default=".")
+    it.add_argument("--from", dest="source", default=None, help="the client file, if it is not .mcp.json")
+    it.add_argument("--force", action="store_true")
+
+    rn = sub.add_parser("run", help="review your project: every tool, what it does, and what changed since the review")
+    rn.add_argument("--config", default="mar.toml")
+    rn.add_argument("--out", default="results")
+    rn.add_argument("--lang", choices=["en", "ar", "both"], default="both")
+    rn.add_argument("--write-lock", action="store_true", help="record the current tools as reviewed")
+
+    gd = sub.add_parser("guard", help="start guard (the MCP server and the approval page) for the lab's three operations")
+    gd.add_argument("--port", type=int, default=8200)
+    gd.add_argument("--approvals-port", type=int, default=8300)
+
     rc = sub.add_parser("reconcile", help="on the running lab: every change in the three systems against every approval")
     rc.add_argument("--repeat", type=int, default=1)
     rc.add_argument("--out", default="results/reconcile.json")
@@ -42,6 +57,82 @@ def main(argv: list[str] | None = None) -> int:
     demo.add_argument("--keep-lab", action="store_true", help="leave the lab running afterwards")
 
     args = parser.parse_args(argv)
+
+    if args.command == "init":
+        from pathlib import Path
+
+        from mcp_access_review.init import init
+
+        try:
+            done = init(Path(args.dir), Path(args.source) if args.source else None, args.force)
+        except (FileNotFoundError, FileExistsError, ValueError) as e:
+            print(f"error: {e}", file=sys.stderr)
+            return 2
+        print(f"read {done['source']}: {len(done['servers'])} server(s): {', '.join(done['servers'])}")
+        for w in done["wrote"]:
+            print(f"wrote {w}")
+        if done["set_these_variables"]:
+            print("set these environment variables before `run`: " + ", ".join(done["set_these_variables"]))
+        print("next: write what each tool really does in classification.toml, then `mcp-access-review run`")
+        return 0
+
+    if args.command == "run":
+        from pathlib import Path
+
+        from mcp_access_review.config import ConfigError, load_project
+        from mcp_access_review.inventory import diff_lock, inventory, lock_from, print_summary
+        from mcp_access_review.report import write_review
+
+        import tomllib
+
+        try:
+            project = load_project(args.config)
+            inv = inventory(project)
+        except ConfigError as e:
+            print(f"error: {e}", file=sys.stderr)
+            return 2
+        except tomllib.TOMLDecodeError as e:
+            print(f"error: a project file is not valid TOML: {e}. Fix that line and run again.", file=sys.stderr)
+            return 2
+        out = Path(args.out)
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "inventory.json").write_text(json.dumps(inv, indent=2))
+        print_summary(inv)
+        diff = None
+        if project.lock.exists():
+            diff = diff_lock(inv, json.loads(project.lock.read_text()))
+            print(f"\nChanged since review: new {len(diff['new'])}, changed {len(diff['changed'])}, removed {len(diff['removed'])}")
+        elif not args.write_lock:
+            print(f"\nno lock file yet ({project.lock}); run again with --write-lock once you have reviewed the tools")
+        if args.write_lock:
+            project.lock.write_text(json.dumps(lock_from(inv), indent=2, sort_keys=True))
+            print(f"wrote {project.lock}")
+        for p in write_review(out, inv, diff, args.lang):
+            print(f"wrote {p}")
+        unreviewed = sum(1 for t in inv["tools"] if t["effect"] == "unreviewed")
+        changed = diff and (diff["new"] or diff["changed"])
+        return 1 if (unreviewed or changed) else 0
+
+    if args.command == "guard":
+        import threading
+
+        import uvicorn
+
+        from mcp_access_review.guard import server as guard_server
+        from mcp_access_review.guard.web import build_app
+
+        try:
+            app = build_app()
+        except KeyError as e:
+            print(f"error: guard needs the setting {e} in its environment. In the lab guard runs in Docker with every "
+                  "setting filled in (`mcp-access-review lab up`); the settings are listed under guard-a in "
+                  "lab/deploy/compose.yaml.", file=sys.stderr)
+            return 2
+        page = threading.Thread(target=uvicorn.run, args=(app,),
+                                kwargs={"host": "127.0.0.1", "port": args.approvals_port, "log_level": "warning"}, daemon=True)
+        page.start()
+        print(f"approval page on http://127.0.0.1:{args.approvals_port}; guard's MCP endpoint on http://127.0.0.1:{args.port}/mcp")
+        return guard_server.main(["--port", str(args.port)]) or 0
 
     if args.command == "reconcile":
         from pathlib import Path
