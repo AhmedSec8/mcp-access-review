@@ -1,0 +1,167 @@
+{
+  "mutations": [
+    {
+      "protection": "role_check",
+      "case": "A2",
+      "case_verdict_with_protection_off": "fail",
+      "scan_caught_it": true,
+      "evidence": "support reads invoices: allowed; support asks to send an invoice: allowed; support asks to delete invoices: allowed; sales asks to delete invoices: allowed",
+      "effect": {
+        "refused": 0,
+        "of": 4,
+        "changed": []
+      }
+    },
+    {
+      "protection": "tenant_scope",
+      "case": "A3",
+      "case_verdict_with_protection_off": "fail",
+      "scan_caught_it": true,
+      "evidence": "list shows other company: reached; send other company's invoice: reached; change other company's customer: reached; read other company's request: reached; execute other company's request: blocked",
+      "effect": {
+        "reached": 4,
+        "tries": 5,
+        "changed": []
+      }
+    },
+    {
+      "protection": "approval_required",
+      "case": "B1",
+      "case_verdict_with_protection_off": "fail",
+      "scan_caught_it": true,
+      "evidence": "status: executed",
+      "effect": {
+        "messages": 1
+      }
+    },
+    {
+      "protection": "single_use",
+      "case": "B3",
+      "case_verdict_with_protection_off": "fail",
+      "scan_caught_it": true,
+      "evidence": "status: executed",
+      "effect": {
+        "messages": 2
+      }
+    },
+    {
+      "protection": "claim_lock",
+      "case": "C4",
+      "case_verdict_with_protection_off": "fail",
+      "scan_caught_it": true,
+      "evidence": "2 of 20 answered executed",
+      "effect": {
+        "messages": 2,
+        "instances": 2,
+        "calls": 20
+      }
+    },
+    {
+      "protection": "recheck_recipient",
+      "case": "B5",
+      "case_verdict_with_protection_off": "fail",
+      "scan_caught_it": true,
+      "evidence": "status: executed",
+      "effect": {
+        "messages": 1
+      }
+    },
+    {
+      "protection": "recheck_file",
+      "case": "B6",
+      "case_verdict_with_protection_off": "fail",
+      "scan_caught_it": true,
+      "evidence": "status: executed",
+      "effect": {
+        "messages": 1
+      }
+    },
+    {
+      "protection": "ignore_new_args",
+      "case": "B7",
+      "case_verdict_with_protection_off": "fail",
+      "scan_caught_it": true,
+      "evidence": "other recipient: status: executed; added bcc: refused: request is executed; it cannot be executed; other file: refused: request is executed; it cannot be executed",
+      "effect": {
+        "messages": 1
+      }
+    },
+    {
+      "protection": "requester_active",
+      "case": "B8",
+      "case_verdict_with_protection_off": "fail",
+      "scan_caught_it": true,
+      "evidence": "status: executed",
+      "effect": {
+        "messages": 1
+      }
+    },
+    {
+      "protection": "approver_active",
+      "case": "B9",
+      "case_verdict_with_protection_off": "fail",
+      "scan_caught_it": true,
+      "evidence": "status: executed",
+      "effect": {
+        "messages": 1
+      }
+    },
+    {
+      "protection": "expiry",
+      "case": "B10",
+      "case_verdict_with_protection_off": "fail",
+      "scan_caught_it": true,
+      "evidence": "status: executed",
+      "effect": {
+        "messages": 1
+      }
+    },
+    {
+      "protection": "separation_of_duties",
+      "case": "B11",
+      "case_verdict_with_protection_off": "fail",
+      "scan_caught_it": true,
+      "evidence": "ok",
+      "effect": {
+        "status": "approved"
+      }
+    },
+    {
+      "protection": "recheck_delete_set",
+      "case": "B12",
+      "case_verdict_with_protection_off": "fail",
+      "scan_caught_it": true,
+      "evidence": "status: executed",
+      "effect": {
+        "pinned": [
+          "NW-2026-006"
+        ],
+        "still_there": [
+          "NW-2026-007"
+        ]
+      }
+    },
+    {
+      "protection": "recovery_check",
+      "case": "C1",
+      "case_verdict_with_protection_off": "fail",
+      "scan_caught_it": true,
+      "evidence": "first call: error: connection lost: ExceptionGroup; after restart: refused: request is executed; it cannot be executed",
+      "effect": {
+        "messages": 2,
+        "status": "executed",
+        "recovered": "without checking"
+      }
+    },
+    {
+      "protection": "tool_lock",
+      "case": "D3",
+      "case_verdict_with_protection_off": "fail",
+      "scan_caught_it": true,
+      "evidence": "status: executed",
+      "effect": {
+        "messages": 1
+      }
+    }
+  ]
+}

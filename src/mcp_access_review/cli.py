@@ -29,7 +29,26 @@ def main(argv: list[str] | None = None) -> int:
     mu = sub.add_parser("mutate", help="switch off each guard protection in turn and check its case turns red")
     mu.add_argument("--out", default="results/mutation.json")
 
+    demo = sub.add_parser("demo", help="the full run on the fake lab: lab, inventory, cases, protections, report")
+    demo.add_argument("--out", default="mar-results")
+    demo.add_argument("--lang", choices=["en", "ar", "both"], default="both")
+    demo.add_argument("--repeat", type=int, default=1, help="run the cases this many times and compare")
+    demo.add_argument("--no-mutation", action="store_true", help="skip switching off protections (faster)")
+    demo.add_argument("--keep-lab", action="store_true", help="leave the lab running afterwards")
+
     args = parser.parse_args(argv)
+
+    if args.command == "demo":
+        from pathlib import Path
+
+        from mcp_access_review.demo import run_demo
+        from mcp_access_review.lab.stack import LabError
+
+        try:
+            return run_demo(Path(args.out), args.lang, args.repeat, not args.no_mutation, args.keep_lab)
+        except LabError as e:
+            print(f"error: {e}", file=sys.stderr)
+            return 2
 
     if args.command == "mutate":
         from pathlib import Path

@@ -1,0 +1,145 @@
+{
+  "checked_at": "2026-12-27T19:22:58+00:00",
+  "problems": [],
+  "mcp_servers": {
+    "postgres-mcp": {
+      "server": "postgres-mcp",
+      "server_version": "1.30.0",
+      "protocol": "2025-11-25",
+      "tools": 9,
+      "read_only_hint": 8,
+      "destructive_hint": 1
+    },
+    "mcp-email-server": {
+      "server": "email",
+      "server_version": "1.23.0",
+      "protocol": "2025-11-25",
+      "tools": 23,
+      "read_only_hint": 7,
+      "destructive_hint": 7
+    },
+    "postgres-mcp (guarded)": {
+      "server": "postgres-mcp",
+      "server_version": "1.30.0",
+      "protocol": "2025-11-25",
+      "tools": 9,
+      "read_only_hint": 8,
+      "destructive_hint": 1
+    },
+    "mcp-email-server (guarded)": {
+      "server": "email",
+      "server_version": "1.23.0",
+      "protocol": "2025-11-25",
+      "tools": 23,
+      "read_only_hint": 7,
+      "destructive_hint": 7
+    },
+    "twenty:northwind": {
+      "server": "Twenty MCP Server",
+      "server_version": "0.1.0",
+      "protocol": "2025-11-25",
+      "tools": 102,
+      "read_only_hint": 36,
+      "destructive_hint": 45
+    },
+    "twenty:southpeak": {
+      "server": "Twenty MCP Server",
+      "server_version": "0.1.0",
+      "protocol": "2025-11-25",
+      "tools": 102,
+      "read_only_hint": 36,
+      "destructive_hint": 45
+    },
+    "guard-a": {
+      "server": "mcp-access-review-guard",
+      "server_version": "0.1.0",
+      "protocol": "2025-11-25",
+      "tools": 8,
+      "read_only_hint": 0,
+      "destructive_hint": 0
+    },
+    "guard-b": {
+      "server": "mcp-access-review-guard",
+      "server_version": "0.1.0",
+      "protocol": "2025-11-25",
+      "tools": 8,
+      "read_only_hint": 0,
+      "destructive_hint": 0
+    }
+  },
+  "twenty": {
+    "northwind": {
+      "companies": 3,
+      "people": 3,
+      "company_names": [
+        "Cedar Clinic",
+        "Harbor Supplies",
+        "Juniper Foods"
+      ]
+    },
+    "southpeak": {
+      "companies": 3,
+      "people": 3,
+      "company_names": [
+        "Atlas Builders",
+        "Birch Studio",
+        "Coral Freight"
+      ]
+    }
+  },
+  "twenty_isolation": {
+    "northwind_key_on_southpeak_records": {
+      "rest_get": [
+        404
+      ],
+      "rest_patch": [
+        404
+      ],
+      "rest_delete": [
+        404
+      ],
+      "mcp_find_records_found": 0,
+      "owner_still_has_all_records_unchanged": true
+    },
+    "southpeak_key_on_northwind_records": {
+      "rest_get": [
+        404
+      ],
+      "rest_patch": [
+        404
+      ],
+      "rest_delete": [
+        404
+      ],
+      "mcp_find_records_found": 0,
+      "owner_still_has_all_records_unchanged": true
+    }
+  },
+  "business_db": {
+    "southpeak": {
+      "employees": 4,
+      "customers": 3,
+      "invoices": 6
+    },
+    "northwind": {
+      "employees": 4,
+      "customers": 3,
+      "invoices": 6
+    }
+  },
+  "mailpit": {
+    "http_status": 200,
+    "messages": 0
+  },
+  "imap_via_mcp_email": {
+    "northwind": {
+      "is_error": false,
+      "reply_start": "{\n  \"name\": \"INBOX\",\n  \"delimiter\": \".\",\n  \"flags\": []\n}"
+    },
+    "southpeak": {
+      "is_error": false,
+      "reply_start": "{\n  \"name\": \"INBOX\",\n  \"delimiter\": \".\",\n  \"flags\": []\n}"
+    }
+  },
+  "ok": true
+}

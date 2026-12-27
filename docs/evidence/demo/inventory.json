@@ -1,0 +1,2060 @@
+{
+  "project": "lab",
+  "servers": {
+    "postgres": {
+      "tools": 9,
+      "by_effect": {
+        "read": 7,
+        "execute": 2
+      },
+      "marked_read_only": 8,
+      "marked_destructive": 1
+    },
+    "email": {
+      "tools": 23,
+      "by_effect": {
+        "read": 8,
+        "write": 10,
+        "delete": 1,
+        "send": 3,
+        "execute": 1
+      },
+      "marked_read_only": 7,
+      "marked_destructive": 7
+    },
+    "twenty": {
+      "tools": 102,
+      "by_effect": {
+        "read": 37,
+        "write": 45,
+        "delete": 17,
+        "send": 2,
+        "execute": 1
+      },
+      "marked_read_only": 36,
+      "marked_destructive": 45
+    },
+    "guard": {
+      "tools": 8,
+      "by_effect": {
+        "read": 4,
+        "write": 3,
+        "execute": 1
+      },
+      "marked_read_only": 0,
+      "marked_destructive": 0
+    }
+  },
+  "total_tools": 142,
+  "tools": [
+    {
+      "server": "postgres",
+      "name": "list_schemas",
+      "effect": "read",
+      "classified_by": "exact",
+      "annotations": {
+        "read_only_hint": true
+      },
+      "fingerprint": "ce9a51fd5d9d8dbe12759b3b148f1e6f83c0059942f6e1d89f591711eda5daf6",
+      "description": "List all schemas in the database",
+      "mismatches": []
+    },
+    {
+      "server": "postgres",
+      "name": "list_objects",
+      "effect": "read",
+      "classified_by": "exact",
+      "annotations": {
+        "read_only_hint": true
+      },
+      "fingerprint": "5dbc3553e51870fadea5708ba3faa6155ba29a70261e30551e1b676743fda664",
+      "description": "List objects in a schema",
+      "mismatches": []
+    },
+    {
+      "server": "postgres",
+      "name": "get_object_details",
+      "effect": "read",
+      "classified_by": "exact",
+      "annotations": {
+        "read_only_hint": true
+      },
+      "fingerprint": "c6d7c07377537aa453cf5cb7beeefe81adc60c929ddbe6a9fdabf9f14a4134ec",
+      "description": "Show detailed information about a database object",
+      "mismatches": []
+    },
+    {
+      "server": "postgres",
+      "name": "explain_query",
+      "effect": "execute",
+      "classified_by": "exact",
+      "annotations": {
+        "read_only_hint": true
+      },
+      "fingerprint": "6c10f14f3e15948b41aa7cc23ff0a4f345b841365c6912ffa4352cb18444b03f",
+      "description": "Explains the execution plan for a SQL query, showing how the database will execute it and provides detailed cost estimates.",
+      "mismatches": [
+        "marked read-only, but its effect is execute"
+      ]
+    },
+    {
+      "server": "postgres",
+      "name": "analyze_workload_indexes",
+      "effect": "read",
+      "classified_by": "exact",
+      "annotations": {
+        "read_only_hint": true
+      },
+      "fingerprint": "510f4b53ada765218e46ac3f22fb6cc6333c39fc0c8c1f654a027a8bc2fe28d3",
+      "description": "Analyze frequently executed queries in the database and recommend optimal indexes",
+      "mismatches": []
+    },
+    {
+      "server": "postgres",
+      "name": "analyze_query_indexes",
+      "effect": "read",
+      "classified_by": "exact",
+      "annotations": {
+        "read_only_hint": true
+      },
+      "fingerprint": "de76c7da1860a1b76e294bd5524b72bf8efcb2fabaa85d5237bed79750148f8a",
+      "description": "Analyze a list of (up to 10) SQL queries and recommend optimal indexes",
+      "mismatches": []
+    },
+    {
+      "server": "postgres",
+      "name": "analyze_db_health",
+      "effect": "read",
+      "classified_by": "exact",
+      "annotations": {
+        "read_only_hint": true
+      },
+      "fingerprint": "cb927a9d0f1d074454d3bc5af2fed8a527e108d9a764ec1c5efcb557a0961a29",
+      "description": "Analyzes database health. Here are the available health checks:\n- index - checks for invalid, duplicate, and bloated indexes\n- connection - checks the number of connection and their utilization\n- vacu",
+      "mismatches": []
+    },
+    {
+      "server": "postgres",
+      "name": "get_top_queries",
+      "effect": "read",
+      "classified_by": "exact",
+      "annotations": {
+        "read_only_hint": true
+      },
+      "fingerprint": "61f998cdda58f18ea4f95223728d7171cb6edd2768298943c500180734935016",
+      "description": "Reports the slowest or most resource-intensive queries using data from the 'pg_stat_statements' extension.",
+      "mismatches": []
+    },
+    {
+      "server": "postgres",
+      "name": "execute_sql",
+      "effect": "execute",
+      "classified_by": "exact",
+      "annotations": {
+        "destructive_hint": true
+      },
+      "fingerprint": "7481390660a02146bfdf516246934d6bea44ac649ddb605d64f18713031e9d64",
+      "description": "Execute any SQL query",
+      "mismatches": []
+    },
+    {
+      "server": "email",
+      "name": "list_available_accounts",
+      "effect": "read",
+      "classified_by": "pattern list_*",
+      "annotations": {
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "fingerprint": "c67778e4d56581271adc8d3cdd6d267c92c096618316006de664b10fc41b4142",
+      "description": "List configured accounts as stable non-secret capability records. Check allowed_from_addresses for permitted sender identities (empty means primary email_address only). Use accounts with can_receive=t",
+      "mismatches": []
+    },
+    {
+      "server": "email",
+      "name": "list_email_tags",
+      "effect": "read",
+      "classified_by": "pattern list_*",
+      "annotations": {
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "fingerprint": "01779c8e29653d587d2f8835ce96420e42d2595349128ddf1e22eeb069e7c9e9",
+      "description": "List the configured semantic IMAP tags for one account. The name and description support natural-language selection; writable is false unless explicitly enabled in the account configuration.",
+      "mismatches": []
+    },
+    {
+      "server": "email",
+      "name": "list_emails_metadata",
+      "effect": "read",
+      "classified_by": "pattern list_*",
+      "annotations": {
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "idempotent_hint": true,
+        "open_world_hint": true
+      },
+      "fingerprint": "ef3415bcae2eadb0b1371816885d577afaccbbdc58935387f4fb142700de41ec",
+      "description": "List email metadata (email_id, subject, sender, to, cc, date) without body content. Time filtering and ordering use provider INTERNALDATE; the returned date is the message's RFC 5322 Date header. subj",
+      "mismatches": []
+    },
+    {
+      "server": "email",
+      "name": "get_emails_content",
+      "effect": "read",
+      "classified_by": "pattern get_*",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "idempotent_hint": true,
+        "open_world_hint": true
+      },
+      "fingerprint": "da0b3d1c3352515e5b8ee52a8b4cbed3449dfdcfbd80b793c5889f2a407dba77",
+      "description": "Get the plain-text body, optional HTML body, reply-thread headers, selected top-level headers, and any direct calendar events of one or more emails by email_id. Use list_emails_metadata first. This to",
+      "mismatches": []
+    },
+    {
+      "server": "email",
+      "name": "list_allowed_recipients",
+      "effect": "read",
+      "classified_by": "pattern list_*",
+      "annotations": {
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "fingerprint": "d60a2a59e1ef82cf9fc34108594d0f9f15d992ca761616a38368e8482cd25787",
+      "description": "List the configured recipient allowlist for To, Cc, and Bcc in send_email, forward_email, save_to_mailbox, save_draft, update_draft, and send_draft. Matching is case-insensitive and supports glob patt",
+      "mismatches": []
+    },
+    {
+      "server": "email",
+      "name": "list_allowed_senders",
+      "effect": "read",
+      "classified_by": "pattern list_*",
+      "annotations": {
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "fingerprint": "f1a8776f90965cef26abc3e136080563d3f1e901313c4e240e337068b5eb16f7",
+      "description": "List the configured inbound sender allowlist \u2014 the address patterns whose mail the server will read or act on. When configured, only these senders' mail is visible to the read tools (list_emails_metad",
+      "mismatches": []
+    },
+    {
+      "server": "email",
+      "name": "send_email",
+      "effect": "send",
+      "classified_by": "exact",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "idempotent_hint": false,
+        "open_world_hint": true
+      },
+      "fingerprint": "da7862a3fedd7555adf69b99f7c80c3544674428fe84a4750148ad634299ea7e",
+      "description": "Send one email using the specified account. Supports reply threading. Partial or ambiguous SMTP delivery reports per-recipient succeeded/failed/unknown status and reports the independent Sent-copy out",
+      "mismatches": [
+        "marked not destructive, but its effect (send) cannot be undone"
+      ]
+    },
+    {
+      "server": "email",
+      "name": "forward_email",
+      "effect": "send",
+      "classified_by": "exact",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "idempotent_hint": false,
+        "open_world_hint": true
+      },
+      "fingerprint": "19af4d2b420ba069c497291785752f2b9548ac779eee90fc7932b338874580dc",
+      "description": "Forward an existing message to new recipients using the specified account. The source message is read over IMAP first: if it cannot be read, the call fails before any SMTP session is opened, so a forw",
+      "mismatches": [
+        "marked not destructive, but its effect (send) cannot be undone"
+      ]
+    },
+    {
+      "server": "email",
+      "name": "save_to_mailbox",
+      "effect": "write",
+      "classified_by": "exact",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "idempotent_hint": false,
+        "open_world_hint": true
+      },
+      "fingerprint": "62a658cc8ed227834dceca9e8df7d238c9b769fb11baec37edabdf88f0c733fd",
+      "description": "Compose an email and save it to an IMAP folder (e.g., Drafts). Shares recipient, body, attachment, reply_to, and threading parameters with send_email; adds mailbox and flags. Default folder is Drafts ",
+      "mismatches": []
+    },
+    {
+      "server": "email",
+      "name": "save_draft",
+      "effect": "write",
+      "classified_by": "exact",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "idempotent_hint": false,
+        "open_world_hint": true
+      },
+      "fingerprint": "600c6d748786515b831f88b0d781295048d36a363fbbdb145c4447302b594bb5",
+      "description": "Compose and save an unsent draft to the configured drafts mailbox or unique special-use Drafts mailbox. Requires draft permission, not append or send. Recipients may be omitted; supplied recipients ob",
+      "mismatches": []
+    },
+    {
+      "server": "email",
+      "name": "update_draft",
+      "effect": "write",
+      "classified_by": "exact",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "idempotent_hint": false,
+        "open_world_hint": true
+      },
+      "fingerprint": "262f4980039b122144a8838c490d838fd268f5c6e9cbab9819f8eae5c070bace",
+      "description": "Revise one verified draft without discarding unchanged MIME, attachments, or headers. Requires draft and delete permissions. Read with mailbox_role='drafts', include_html=True and include_attachment_d",
+      "mismatches": []
+    },
+    {
+      "server": "email",
+      "name": "send_draft",
+      "effect": "send",
+      "classified_by": "exact",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "idempotent_hint": false,
+        "open_world_hint": true
+      },
+      "fingerprint": "c097410fa32ff5c5b7e0f24480feb50606c72b893193f97bdd556ccb96898595",
+      "description": "Send the exact verified draft and remove it only after SMTP accepts it for all recipients. Requires send and delete permissions. Supply the revision from the Drafts mailbox. A delivery status of succe",
+      "mismatches": []
+    },
+    {
+      "server": "email",
+      "name": "delete_emails",
+      "effect": "delete",
+      "classified_by": "exact",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "idempotent_hint": false,
+        "open_world_hint": true
+      },
+      "fingerprint": "5e0e1d0adfdc9a146f6f3fe46f6dc8452add50788f90f169caa6b9179e1933fc",
+      "description": "Delete one or more emails by email_id using target-scoped UID EXPUNGE. Use list_emails_metadata first. Partial or ambiguous effects report per-ID succeeded/failed/unknown status and are not retried au",
+      "mismatches": []
+    },
+    {
+      "server": "email",
+      "name": "set_email_flags",
+      "effect": "write",
+      "classified_by": "exact",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "idempotent_hint": true,
+        "open_world_hint": true
+      },
+      "fingerprint": "b8636d1ad07e1cfb773d04b53695f9d8579454e2f2f40d7fced54280e502bab1",
+      "description": "Add or remove approved IMAP flags on one or more emails by email_id. Supported flags are \\Seen, \\Flagged, \\Answered, and \\Draft; \\Deleted and provider-specific keywords are not supported. Use list_ema",
+      "mismatches": []
+    },
+    {
+      "server": "email",
+      "name": "set_email_tags",
+      "effect": "write",
+      "classified_by": "exact",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "idempotent_hint": true,
+        "open_world_hint": true
+      },
+      "fingerprint": "1393a87be0c4f2e2fbef3d5d6858d760f9711eb5f4eec8adf8edff36e783968d",
+      "description": "Add or remove configured writable semantic tags on emails. Only semantic names are accepted; standard flags and unrelated provider keywords are preserved.",
+      "mismatches": []
+    },
+    {
+      "server": "email",
+      "name": "mark_emails_as_read",
+      "effect": "write",
+      "classified_by": "exact",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "idempotent_hint": true,
+        "open_world_hint": true
+      },
+      "fingerprint": "0a722c7c8b7da7416bbefc33faee762030b39638fc61bea9d6c0e7010a365350",
+      "description": "Mark one or more emails as read by email_id. This is the common-workflow equivalent of adding \\Seen with set_email_flags. Use list_emails_metadata first. Partial or ambiguous effects report per-ID suc",
+      "mismatches": []
+    },
+    {
+      "server": "email",
+      "name": "move_emails",
+      "effect": "write",
+      "classified_by": "exact",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "idempotent_hint": false,
+        "open_world_hint": true
+      },
+      "fingerprint": "0edae3d2be22ea8004ee81499ec65ba2f6b55b421c8178e6b8a2d79bb2ca93c4",
+      "description": "Move emails between IMAP folders using UIDs from list_emails_metadata in source_mailbox. Specify exactly one of destination_mailbox or destination_role='junk' to discover the Junk folder via \\Junk, th",
+      "mismatches": []
+    },
+    {
+      "server": "email",
+      "name": "archive_emails",
+      "effect": "write",
+      "classified_by": "exact",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "idempotent_hint": false,
+        "open_world_hint": true
+      },
+      "fingerprint": "b82094fb2e0811ff46f78e9c7ecdd1d639dd76d1cafe89ea15d1330c8e4065a4",
+      "description": "Archive one or more emails by moving them to the account's Archive folder, auto-detected via the RFC 6154 \\Archive flag (falling back to common names like Archive or [Gmail]/All Mail). Use list_emails",
+      "mismatches": []
+    },
+    {
+      "server": "email",
+      "name": "list_mailboxes",
+      "effect": "read",
+      "classified_by": "pattern list_*",
+      "annotations": {
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "idempotent_hint": true,
+        "open_world_hint": true
+      },
+      "fingerprint": "04320f76a013c1b3567f4bbbcc4f1b9422b2d8c527cf5f8e18fb0c727973c3d4",
+      "description": "List available mailboxes/folders for an email account. Returns folder names, hierarchy delimiters, and flags. Useful for discovering folder names before moving emails.",
+      "mismatches": []
+    },
+    {
+      "server": "email",
+      "name": "create_mailbox",
+      "effect": "write",
+      "classified_by": "exact",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "idempotent_hint": true,
+        "open_world_hint": true
+      },
+      "fingerprint": "88d43fb7f1f581cc7d7f1c07e3025c27ab44ba0a06c295eed12559eeb04eab5d",
+      "description": "Create one mailbox/folder by its exact server name, including the hierarchy delimiter reported by list_mailboxes (for example 'Archive/Projects' or 'INBOX.Projects'). Requires the organize permission.",
+      "mismatches": []
+    },
+    {
+      "server": "email",
+      "name": "get_attachment_content",
+      "effect": "read",
+      "classified_by": "pattern get_*",
+      "annotations": {
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "idempotent_hint": true,
+        "open_world_hint": true
+      },
+      "fingerprint": "67a6de0aea0d6fdcd4f4c51c617c6d1f9d13bee9db7aca4ea3d182f3f296817b",
+      "description": "Read one email attachment as an MCP embedded binary resource without writing a local file. This independent transfer mode requires enable_attachment_content=true.",
+      "mismatches": []
+    },
+    {
+      "server": "email",
+      "name": "download_attachment",
+      "effect": "write",
+      "classified_by": "exact",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "idempotent_hint": false,
+        "open_world_hint": true
+      },
+      "fingerprint": "7eadade01e59d4f2402944e771686623b86d74af26db83c8dc11e8fc96a250b8",
+      "description": "Download an email attachment. By default it is saved with a safe randomized name under the current user's Downloads/mcp-email-server directory; an explicit destination path remains supported. This fea",
+      "mismatches": []
+    },
+    {
+      "server": "email",
+      "name": "email_command",
+      "effect": "execute",
+      "classified_by": "exact",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "idempotent_hint": false,
+        "open_world_hint": true
+      },
+      "fingerprint": "b5214a9476ded65270b04189db7a9595ff3529ef5a030236e2b2f4bcccadf532",
+      "description": "Execute IMAP or SMTP primitives when a focused email tool does not cover the operation. Existing tools, including create_mailbox, remain the simpler policy-aware route. Start with commands=[{\"command\"",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "send_email",
+      "effect": "send",
+      "classified_by": "exact",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "open_world_hint": true
+      },
+      "fingerprint": "6e80c9ce55a6f6a98c2b6f91e79fe11c48f1f0db21e4f678e6be9f0a94ec55c3",
+      "description": "Send an email using a connected account. Requires SEND_EMAIL_TOOL permission.",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "draft_email",
+      "effect": "write",
+      "classified_by": "exact",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "open_world_hint": true
+      },
+      "fingerprint": "26b94e13a16f14eb41fe0f378c98b7f5e2de6487297b3a6e90aec8026493a527",
+      "description": "Create a draft email using a connected account. The email will be saved as a draft, not sent.",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "list_connected_accounts",
+      "effect": "read",
+      "classified_by": "pattern list_*",
+      "annotations": {
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "open_world_hint": false
+      },
+      "fingerprint": "266e1832cdad187d4e0669f38b96fd93a0b9c31da736abf6fb44e535d67ed170",
+      "description": "List the mailboxes the caller can use with draft_email and send_email. Returns id, handle, provider, scope and aliases. Pass a returned id as connectedAccountId. If more than one is returned, ask the ",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "create_calendar_event",
+      "effect": "write",
+      "classified_by": "pattern create_*",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "open_world_hint": true
+      },
+      "fingerprint": "19f494c625e3198f192b318ee25189a3a4a24d2f7d1193f9453aee86279f572f",
+      "description": "Create a calendar event on a connected Google or Microsoft account. Requires CREATE_CALENDAR_EVENT_TOOL permission. Set sendInvitations to true to attach attendees and email them an invitation; when f",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "create_file_upload",
+      "effect": "write",
+      "classified_by": "pattern create_*",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "open_world_hint": false
+      },
+      "fingerprint": "38204f6d23826eadb03b440f866351bc9d6a30881b6cde97586a7b394cddf340",
+      "description": "Create an upload URL for a file in agent-chat storage. PUT the bytes to uploadUrl with the returned Content-Type, then call complete_file_upload. Requires UPLOAD_FILE permission. Maximum size 1GB.",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "complete_file_upload",
+      "effect": "write",
+      "classified_by": "exact",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "open_world_hint": false
+      },
+      "fingerprint": "9d46550ee2e4d2ebc1828860479dbe5230d7e69ceacf9f85981125544996e330",
+      "description": "Confirm a direct upload after the client has PUT bytes to the uploadUrl from create_file_upload. Returns a fileId for FILES fields, the files of an AVATAR field or code_interpreter.files. Requires UPL",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "read_file",
+      "effect": "read",
+      "classified_by": "exact",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "open_world_hint": false
+      },
+      "fingerprint": "6ceb2a50d7006e0d44d16a2b764670d97f46b0f848ed35f2cae8f78cbee427c3",
+      "description": "Read a PDF or an image of a record, from a files field such as the \"file\" field of an attachment, or the files of a rich text field such as the body of a note. The content of the file is added to the ",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "search_help_center",
+      "effect": "read",
+      "classified_by": "pattern search_*",
+      "annotations": {
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "open_world_hint": true
+      },
+      "fingerprint": "60c904c6677b0a67be9cacc9a63ee7c953a3fdbd8e2b9252c57e1510c20085a2",
+      "description": "Search Twenty's documentation before saying how to do something in Twenty, where it is or whether it exists. Name only the menus, buttons, options and steps its results show.",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "save_campaign",
+      "effect": "write",
+      "classified_by": "pattern save_*",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "open_world_hint": false
+      },
+      "fingerprint": "22cd2246e408032110055986e60aa1c06288f083e0cff8ea40045933c3b6ab39",
+      "description": "Create a draft email campaign (messageCampaign record), copy one into a new draft with copyFromId, or edit a draft: name, subject, body, sender, list and unsubscribe topic. The body is a structured em",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "list_views",
+      "effect": "read",
+      "classified_by": "pattern list_*",
+      "annotations": {
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "open_world_hint": false
+      },
+      "fingerprint": "f12cfe452feaa021425101468085f9635d8d564491f1b053195e6234ee197f0c",
+      "description": "List views in the workspace: how records are displayed, filtered and sorted. key \"INDEX\" marks the default view of an object. get_view returns one view in full.",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "get_view",
+      "effect": "read",
+      "classified_by": "pattern get_*",
+      "annotations": {
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "open_world_hint": false
+      },
+      "fingerprint": "b6bc6313ab968c6ce43bbb5f43e194d92e62efcce0b47261355ed7ba72c5e8df",
+      "description": "Get a view with its settings, columns (extra related-record columns included), filters, filter groups, sorts and kanban groups, all by field name, in the exact shape save_view takes. To edit the view,",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "get_view_query_parameters",
+      "effect": "read",
+      "classified_by": "pattern get_*",
+      "annotations": {
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "open_world_hint": false
+      },
+      "fingerprint": "93d4e22b5e701bd8aa52d6fffc382cef7295d570e060e6cf00e482de2732d6e8",
+      "description": "Get the filter and sort of a view, to query the records it shows: pass objectNameSingular as objectName, with filter and orderBy, to find_records (or find_many_<objects>).",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "save_view",
+      "effect": "write",
+      "classified_by": "pattern save_*",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "open_world_hint": false
+      },
+      "fingerprint": "39101a6e952f31e75671dc7cbae53651fcd7400af00733e8f40a0634b6707e5c",
+      "description": "Create or update a view with its columns, filters, filter groups, sorts and groups, in one call. Returns the view as get_view does.\n\nOmit \"id\" to create a view (objectName required); give \"id\" to upda",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "delete_view",
+      "effect": "delete",
+      "classified_by": "pattern delete_*",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "open_world_hint": false
+      },
+      "fingerprint": "61075c6371142cd9777d920f0b9d78babe4d8de98e0dd077fb85fe8dca5375ce",
+      "description": "Delete a view by its ID.",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "list_front_components",
+      "effect": "read",
+      "classified_by": "pattern list_*",
+      "annotations": {
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "open_world_hint": false
+      },
+      "fingerprint": "35b40051b6a0d59c0300efe15975c6227403bfa3af3880d7b2f187ffc8123f99",
+      "description": "List saved frontend components and the widget surfaces each supports, to place one with place_front_component. Saving a component and placing it are separate actions.",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "list_navigation_menu_items",
+      "effect": "read",
+      "classified_by": "pattern list_*",
+      "annotations": {
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "open_world_hint": false
+      },
+      "fingerprint": "b1882583a8a4ff7da2336889200f056e2f45c429d13968a16946c2898c2f0c45",
+      "description": "List navigation menu items (shared workspace navigation and/or the current user's personal favorites). Returns items sorted by position.",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "create_navigation_menu_item",
+      "effect": "write",
+      "classified_by": "pattern create_*",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "open_world_hint": false
+      },
+      "fingerprint": "b5794c63ece37f5f1275fdffb3706ca474d704bf676b527ebff3d80d1763e950",
+      "description": "Create a navigation menu item. With scope='user' it becomes a personal favorite for the current user; with scope='workspace' it is shared with everyone (requires LAYOUTS permission).\n\nType chooses the",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "update_navigation_menu_item",
+      "effect": "write",
+      "classified_by": "pattern update_*",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "open_world_hint": false
+      },
+      "fingerprint": "d4590e5be507179d747bba9a7a4038c211039bfb550f8a0d617773f8307df847",
+      "description": "Update a navigation menu item (rename, recolor, move between folders, sections and tabs, reorder, hide or show again). Type and target ids are immutable \u2014 delete and recreate to convert one variant in",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "delete_navigation_menu_item",
+      "effect": "delete",
+      "classified_by": "pattern delete_*",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "open_world_hint": false
+      },
+      "fingerprint": "bef0898699791f1f365d7528e09e8c98fde2a1f1a006a4f7bf8a91dc70bd89c9",
+      "description": "Delete a navigation menu item. Deleting a tab, a section or a folder also deletes everything inside it.",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "list_webhooks",
+      "effect": "read",
+      "classified_by": "pattern list_*",
+      "annotations": {
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "open_world_hint": false
+      },
+      "fingerprint": "b6720c3c142830477069b65db94467419e0ab5e218cc42943bc2d775d7e752a7",
+      "description": "List every webhook registered in the workspace. Returns id, targetUrl, operations (e.g. ['person.created','company.updated']), description and timestamps.",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "create_webhook",
+      "effect": "write",
+      "classified_by": "pattern create_*",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "open_world_hint": false
+      },
+      "fingerprint": "4197c44fb5519509d06f8ac8f4158ed20580478ef85d51b5becf5752fcf756be",
+      "description": "Register a new outgoing webhook for this workspace.\n\nOperations are structured entries discriminated by 'kind':\n- {kind:'record', object:'person', event:'created'} \u2192 fires when a person is created (co",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "update_webhook",
+      "effect": "write",
+      "classified_by": "pattern update_*",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "open_world_hint": false
+      },
+      "fingerprint": "9e1d10066aaaa137b38795bd24e5a6076b881490dabf1d1f911a5a5753a5aee0",
+      "description": "Update an existing webhook. Only the fields you pass are modified; everything else is preserved.",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "delete_webhook",
+      "effect": "delete",
+      "classified_by": "pattern delete_*",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "open_world_hint": false
+      },
+      "fingerprint": "2118c862c85b2670bf4389d4acfc102f267bca891beefe9cd9c076b3ad15d493",
+      "description": "Delete a webhook by id. Use list_webhooks first if you don't know the id.",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "list_roles",
+      "effect": "read",
+      "classified_by": "pattern list_*",
+      "annotations": {
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "open_world_hint": false
+      },
+      "fingerprint": "63aa509d5bdec003f9a488551e48c04090b1ca020ce683e3ee778574b5f3ea07",
+      "description": "List the roles of this workspace with their permissions.\n\nReturns for each role: global record permissions (canReadAllObjectRecords, ...), settings access (canUpdateAllSettings), per-object permission",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "create_role",
+      "effect": "write",
+      "classified_by": "pattern create_*",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "open_world_hint": false
+      },
+      "fingerprint": "f9ab8e32d43e09eaabd65256f9a6bbab23de97d68440b8f1c72d8470d9ded692",
+      "description": "Create a new role in this workspace.\n\nGlobal record permissions (canReadAllObjectRecords, canUpdateAllObjectRecords, ...) and settings access default to false; assignability to users, agents and API k",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "update_role",
+      "effect": "write",
+      "classified_by": "pattern update_*",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "open_world_hint": false
+      },
+      "fingerprint": "c2cf4d8c8423db86042f0bbbb2dc5cdaf65ec8c19428ca19d2cc980977f28c8b",
+      "description": "Update an existing role's label, description, icon, global record permissions, settings access, or assignability. Omitted fields are left untouched.\n\nSystem-managed roles (isEditable=false, like Admin",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "delete_role",
+      "effect": "delete",
+      "classified_by": "pattern delete_*",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "open_world_hint": false
+      },
+      "fingerprint": "e9409d6be4a6cc835d700b6ccfb919fc2c49956cb324382f1a79b0249c41aabe",
+      "description": "Delete a role. Members, agents and API keys assigned to it are reassigned to the workspace default role.\n\nSystem-managed roles (isEditable=false, like Admin), the workspace default role, and roles you",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "set_object_permissions",
+      "effect": "write",
+      "classified_by": "pattern set_*",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "open_world_hint": false
+      },
+      "fingerprint": "25a378b17adf5bd051c7449f4afb83d6452d6faaead15bb0413123ff2f976c7f",
+      "description": "Set per-object permission overrides on a role, e.g. make an object read-only for that role.\n\nIMPORTANT: this replaces the role's full override list. Include every override you want to keep; objects om",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "upsert_field_permissions",
+      "effect": "write",
+      "classified_by": "pattern upsert_*",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "open_world_hint": false
+      },
+      "fingerprint": "1b60fea6915ff62af56828565e8ea6550d9d59984d314e61b7b2426c6456c082",
+      "description": "Hide or lock fields for members with a role, on every record of an object or only on the records a row-level rule matches.\n\nOnly the listed fields change: set canReadFieldValue / canUpdateFieldValue t",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "set_permission_flags",
+      "effect": "write",
+      "classified_by": "pattern set_*",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "open_world_hint": false
+      },
+      "fingerprint": "8f33459f91d8deab12b9e5aae462d9a91ad5f86909eefc5c45572bd86822c00e",
+      "description": "Set which settings pages and tools a role can use, as permission flags (e.g. WORKFLOWS, DATA_MODEL, SEND_EMAIL_TOOL).\n\nFlags only matter for what the role-wide switches leave closed: canUpdateAllSetti",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "set_row_level_permission_rules",
+      "effect": "write",
+      "classified_by": "pattern set_*",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "open_world_hint": false
+      },
+      "fingerprint": "d99f2fd93483926956092d20e0fcae1d841cd9296fbbdbf960fea27760dc78b5",
+      "description": "Set row-level permission rules restricting which records members with a role can see on a given object (enterprise feature).\n\nExample, \"members with this role only see records where the owner field ma",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "check_record_access",
+      "effect": "read",
+      "classified_by": "exact",
+      "annotations": {
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "open_world_hint": false
+      },
+      "fingerprint": "4f54bbae040c4132bee1800c62c8331846779a8f132132eff09ebde3c4e12598",
+      "description": "Check what one workspace member can do on given records, as Twenty enforces it for that member: their roles, row-level rules, related-record paths, shares and field permissions combined.\n\nReturns the ",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "list_workspace_invitations",
+      "effect": "read",
+      "classified_by": "pattern list_*",
+      "annotations": {
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "open_world_hint": false
+      },
+      "fingerprint": "44c90694b33690c77c5bba305472b4a06e556e7b7b8cb77d0369f022cbf40bcc",
+      "description": "List the invitations to this workspace that were sent and not yet accepted or revoked, with their email, role and expiry. Members who already joined are workspaceMember records (find_records).",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "revoke_workspace_invitation",
+      "effect": "delete",
+      "classified_by": "exact",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "open_world_hint": false
+      },
+      "fingerprint": "28867a6ab17f8b1dd3ff50ee3f8dfb8e7b6b63cd94a057b463d2f26b65d227d3",
+      "description": "Revoke a pending invitation so its link no longer lets anyone join. The person can be invited again later with invite_workspace_members.",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "search_marketplace",
+      "effect": "read",
+      "classified_by": "pattern search_*",
+      "annotations": {
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "open_world_hint": false
+      },
+      "fingerprint": "42927f1178c1369a64110347ad8514e0fd784f5f598a9c85e487e31482f8848b",
+      "description": "Search the Twenty marketplace for apps and MCP servers that Twenty has reviewed. Only reviewed listings are returned. Use it when the user wants a capability the workspace lacks (an integration, enric",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "list_applications",
+      "effect": "read",
+      "classified_by": "pattern list_*",
+      "annotations": {
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "open_world_hint": false
+      },
+      "fingerprint": "7ee7422c6c75deb32c0d71b691b7396652ac0723180d37e07d9e85ee03640929",
+      "description": "List the applications installed in the workspace, with their version, settings (secret values are never returned, only whether they are set, and personal settings come without a status) and whether re",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "install_application",
+      "effect": "write",
+      "classified_by": "exact",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "open_world_hint": true
+      },
+      "fingerprint": "0ec077359529bea60893acf9114a8ed98bcc90708a1cf9b2d0d1bd07ff61efce",
+      "description": "Install a reviewed marketplace app or MCP server in the workspace. It needs the user's approval: when propose_tool_call is available, propose this tool with it rather than calling it, and the user rev",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "uninstall_application",
+      "effect": "delete",
+      "classified_by": "exact",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "open_world_hint": false
+      },
+      "fingerprint": "729cc7092a98e2b76508b04758ce7ee0a2f11515cd2486d031c21331a554c4f8",
+      "description": "Uninstall an application. This removes the objects it created together with all their records, and cannot be undone. It needs the user's approval: when propose_tool_call is available, propose this too",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "update_application_variable",
+      "effect": "write",
+      "classified_by": "pattern update_*",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "open_world_hint": false
+      },
+      "fingerprint": "4a2f7ad2cc6af772b5287c95caeea875239780a077923be6cd5bb04095cb5467",
+      "description": "Change a workspace-wide setting of an installed application. Secret settings (API keys, tokens) are refused: the user pastes those in the app's settings page so they never pass through the AI. It need",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "get_skill",
+      "effect": "read",
+      "classified_by": "pattern get_*",
+      "annotations": {
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "open_world_hint": false
+      },
+      "fingerprint": "61aa1c45e2906475e8b8cd8ce78887fb00132ccc29c7817993f1074478601cae",
+      "description": "Get a skill by id, inactive ones included, with its Markdown content. Read it before update_skill so an edit keeps what should stay.",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "create_skill",
+      "effect": "write",
+      "classified_by": "pattern create_*",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "open_world_hint": false
+      },
+      "fingerprint": "db4e8032f0cd63eb7580a8ef931743b0168d1578c9b8aad1bf5f319f7932fc70",
+      "description": "Create a skill: reusable instructions any agent can load with load_skills, like a playbook or a house style. Check list_skills first so you do not duplicate one.",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "update_skill",
+      "effect": "write",
+      "classified_by": "pattern update_*",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "open_world_hint": false
+      },
+      "fingerprint": "2a8a6864e0a6e00eae973496e88d3af211ef719b92fa93c17e538de536974f91",
+      "description": "Update a skill. Only the provided properties change. Standard skills that ship with Twenty cannot be edited; create a workspace skill instead.",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "delete_skill",
+      "effect": "delete",
+      "classified_by": "pattern delete_*",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "open_world_hint": false
+      },
+      "fingerprint": "fefd5040070049f0fe1892a920487e05442d5887ad4089073b2bc7aa00ba2359",
+      "description": "Permanently delete a workspace skill. To hide it from agents but keep it, set isActive to false with update_skill instead.",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "list_objects",
+      "effect": "read",
+      "classified_by": "pattern list_*",
+      "annotations": {
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "open_world_hint": false
+      },
+      "fingerprint": "26551f0be86a248dfc2789a29b8e96e3a09a42d88496bd5f3f913dfa2985b825",
+      "description": "List the objects of the data model, returned as { objects: [...] }. Filter to a single object by id or objectName (singular or plural). Set includeFields to also return each object's fields ({id, name",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "create_objects",
+      "effect": "write",
+      "classified_by": "pattern create_*",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "open_world_hint": false
+      },
+      "fingerprint": "486eeae97705bb6eef8659e5f3c1ea24ee8841ee99466fc1068999960574809b",
+      "description": "Create objects in the workspace data model. Each object is created in turn; if one fails, the ones before it stay created and the error names the failing one. Add their fields with create_fields.",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "update_objects",
+      "effect": "write",
+      "classified_by": "pattern update_*",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "open_world_hint": false
+      },
+      "fingerprint": "f90ec74fbe173db4e7e5ded61b884a1a6301697e10a3ac3707c1c4624bac5af8",
+      "description": "Update objects: give each its id and the properties to change. Set the record title field with labelIdentifierFieldName. The whole batch applies in one migration, so a rename (nameSingular or namePlur",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "delete_object",
+      "effect": "delete",
+      "classified_by": "pattern delete_*",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "open_world_hint": false
+      },
+      "fingerprint": "b182cb4472f46690d97640cc55552222227e09f0aa40e936cc31157d293af666",
+      "description": "Delete an object with its fields and records. To hide it instead, set isActive to false with update_objects.",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "list_fields",
+      "effect": "read",
+      "classified_by": "pattern list_*",
+      "annotations": {
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "open_world_hint": false
+      },
+      "fingerprint": "036f1f22217ece37c157feec8a0af23d848996be646f00e0783c0b373d61d431",
+      "description": "List the fields of the data model, returned as { fields: [...] }. Filter by objectName or objectMetadataId. System fields are returned as compact {id, name, type} \u2014 enough to know which fields exist a",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "create_fields",
+      "effect": "write",
+      "classified_by": "pattern create_*",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "open_world_hint": false
+      },
+      "fingerprint": "aa59032836ca8dc4427c34c366bd3f9dad8d568f6af702bc61c85da34f05cea4",
+      "description": "Create fields on one or more objects, all in one migration: if one is invalid, none is created. A RELATION field needs relationCreationPayload and a MORPH_RELATION field (one field pointing to several",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "update_fields",
+      "effect": "write",
+      "classified_by": "pattern update_*",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "open_world_hint": false
+      },
+      "fingerprint": "daa5559c37868917c8471ed3c5ca325b6c7476a52ef81ad53f5919573cc43b7c",
+      "description": "Update fields: give each its id and the properties to change. Fields are updated in turn; if one fails, the ones before it stay updated and the error names the failing one.",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "delete_field",
+      "effect": "delete",
+      "classified_by": "pattern delete_*",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "open_world_hint": false
+      },
+      "fingerprint": "6ab31872a0a64c3b154015a269901c3eb47626b599eb1033b587dec867c884a3",
+      "description": "Delete a field and its values. To hide it instead, set isActive to false with update_fields.",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "validate_formula_expression",
+      "effect": "read",
+      "classified_by": "pattern validate_*",
+      "annotations": {
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "open_world_hint": false
+      },
+      "fingerprint": "35bb2411201e757ec9409505f51e4b96991ad288ab56915eaf40215192a0c09f",
+      "description": "Check a formula field expression against an object without saving anything, with the same checks as create_fields. An invalid expression is rejected with the reason. A valid one returns its evaluation",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "list_validation_rules",
+      "effect": "read",
+      "classified_by": "pattern list_*",
+      "annotations": {
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "open_world_hint": false
+      },
+      "fingerprint": "34137a2a3b03055354242771c1c754b74f156eb520a365a6d6ecee4c38c19b6f",
+      "description": "List the validation rules of an object: conditions a record must meet to be saved.",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "validate_validation_rule_expression",
+      "effect": "read",
+      "classified_by": "pattern validate_*",
+      "annotations": {
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "open_world_hint": false
+      },
+      "fingerprint": "6c549e95ddef29d7fa5d2b8525139f318eff91949e57de5f242deeae294680df",
+      "description": "Check a validation rule expression against an object without saving anything. An invalid expression is rejected with the reason.",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "create_validation_rule",
+      "effect": "write",
+      "classified_by": "pattern create_*",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "open_world_hint": false
+      },
+      "fingerprint": "8fdbe53a5d8ad7987f5fdb129e48e9b7f5350e76d02d8d7a96e9893a06c76265",
+      "description": "Create a validation rule on an object. It blocks saves right away; pass isActive: false to save it as an inactive draft and activate it later with update_validation_rule. Check the expression first wi",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "update_validation_rule",
+      "effect": "write",
+      "classified_by": "pattern update_*",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "open_world_hint": false
+      },
+      "fingerprint": "07ef5134373f9d48b4b55842ce8a32282824c33d86139000da078c51ff328573",
+      "description": "Update a validation rule. Only the provided properties change. When the user is on a validation rule page (a settings path ending in /validation-rules/<id>, other than /validation-rules/new), requests",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "delete_validation_rule",
+      "effect": "delete",
+      "classified_by": "pattern delete_*",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "open_world_hint": false
+      },
+      "fingerprint": "672c54ad6d0e647fbd009ab2f6dcea9838d2ba7e9bad5ee2df1f82e94f31b6eb",
+      "description": "Permanently delete a validation rule. To stop a rule from blocking saves but keep it, set isActive to false with update_validation_rule instead.",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "search_records",
+      "effect": "read",
+      "classified_by": "pattern search_*",
+      "annotations": {
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "open_world_hint": false
+      },
+      "fingerprint": "57a500e3d3823be5f19da19c692514b5f8a45bfbe24f5fcddcbee0f74317da01",
+      "description": "Search records across objects by text, like the app's search bar: names, emails, domains, phone numbers and other searchable fields. Returns the best matches first, each with its objectName, id and la",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "create_complete_dashboard",
+      "effect": "write",
+      "classified_by": "pattern create_*",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "open_world_hint": false
+      },
+      "fingerprint": "3431dfc40e369ad92e4b72d9cb25cb45aa20d4837565cad57f2fe227da0b7ce4",
+      "description": "Create a dashboard with layout, tab, and widgets.\n\nOBJECT & FIELD REFERENCES: You can reference the object and fields by NAME instead of UUID. Use objectName (e.g. \"opportunity\") on the widget and the",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "duplicate_dashboard",
+      "effect": "write",
+      "classified_by": "pattern duplicate_*",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "open_world_hint": false
+      },
+      "fingerprint": "e2a2ccc7619f42fe2dea8e40235ffe46a23c1bcb1f7d6fb5b5b53a0774832d5a",
+      "description": "Duplicate a dashboard with all its tabs and widgets, like the Duplicate action in the app. The copy is titled \"<title> (Copy)\"; returns its id.",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "get_dashboard",
+      "effect": "read",
+      "classified_by": "pattern get_*",
+      "annotations": {
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "open_world_hint": false
+      },
+      "fingerprint": "6156d1116df6d7b24b1f8f4d09b210f9b753edcecffe6ec382d32c979db596bd",
+      "description": "Get a dashboard with its full layout structure including tabs and widgets.",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "list_dashboards",
+      "effect": "read",
+      "classified_by": "pattern list_*",
+      "annotations": {
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "open_world_hint": false
+      },
+      "fingerprint": "588a5e65e616c30ecfc96695e2d3fca9f56a7d3bf2ef3779cc249cfed371d22a",
+      "description": "List all dashboards in the workspace. Use get_dashboard to retrieve full layout structure.",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "place_front_component",
+      "effect": "write",
+      "classified_by": "pattern place_*",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "open_world_hint": false
+      },
+      "fingerprint": "0e603bf58354fe19629ca9ede29c8edb73f0ad0147dff1f6d1ea6b6cb61fc8c0",
+      "description": "Place an existing saved frontend component in a page-layout tab (dashboard or record page) when the user requests it. Use list_front_components to find the component and get_dashboard or list_record_p",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "list_record_page_layouts",
+      "effect": "read",
+      "classified_by": "pattern list_*",
+      "annotations": {
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "open_world_hint": false
+      },
+      "fingerprint": "3ece280d92906bcc318b3ba8119a93008eda56601e5b7c972c8e503404b8432c",
+      "description": "Find record-page layouts, active tabs and widgets for an object (singular or plural name): tab ids, layout modes, widget ids, titles and each widget's Layout (e.g. KANBAN). Use it to locate a widget t",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "get_page_layout_widget",
+      "effect": "read",
+      "classified_by": "pattern get_*",
+      "annotations": {
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "open_world_hint": false
+      },
+      "fingerprint": "e2f9c2554265e3979fa37cf676b8759f8004c5ded272187fce4a31b98265f48c",
+      "description": "Read a page layout widget by ID, including its configuration and the layout settings of the view it displays. Read the returned view with get_view and change it with save_view.",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "delete_page_layout_widget",
+      "effect": "delete",
+      "classified_by": "pattern delete_*",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "open_world_hint": false
+      },
+      "fingerprint": "050565c374d8fdc98405f49b8e511618e5c8c51526758e17e84d1c582d0fd280",
+      "description": "Delete a widget from a page layout (dashboard or record page). Use get_dashboard or list_record_page_layouts first to find the widget id. Record-page changes affect the shared layout for that object, ",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "update_page_layout_tab",
+      "effect": "write",
+      "classified_by": "pattern update_*",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "open_world_hint": false
+      },
+      "fingerprint": "ed9ab5ecc81c0807c20007fd6d7ec1a88eb9c2f5358fbcf9408e352891ef24b7",
+      "description": "Rename, change the icon of, or reorder a dashboard or record-page tab. Record-page changes apply to all records of that object.",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "update_page_layout_widget",
+      "effect": "write",
+      "classified_by": "pattern update_*",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "open_world_hint": false
+      },
+      "fingerprint": "eba740117ce21f18f87269be7a694b2f0dea8ef3808c0edb69638be6e2378df8",
+      "description": "Update a widget's properties or configuration, or move it within its tab or to another tab of the same page layout (dashboard or record page).\n\nUse get_dashboard or list_record_page_layouts first to f",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "create_page_layout_widget",
+      "effect": "write",
+      "classified_by": "pattern create_*",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "open_world_hint": false
+      },
+      "fingerprint": "9ee0068d12c08ce9477f425a7778b07399ded76b75615428956e4849668a07c9",
+      "description": "Add a widget to an existing page-layout tab (dashboard or record page).\n\nUse get_dashboard or list_record_page_layouts first to get pageLayoutTabId, layoutMode and existing widget positions. Match the",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "create_page_layout_tab",
+      "effect": "write",
+      "classified_by": "pattern create_*",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "open_world_hint": false
+      },
+      "fingerprint": "35e67c0672c2442943816ded02f3f244f7dbfd1bb74b0d69ff1cf1d40426686d",
+      "description": "Add a new tab to an existing page layout (dashboard or record page).\n\nUse get_dashboard or list_record_page_layouts first to get the pageLayoutId and see existing tabs. Record-page changes affect the ",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "send_campaign",
+      "effect": "send",
+      "classified_by": "exact",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "open_world_hint": true
+      },
+      "fingerprint": "f7938309783ace1a19b9c6f9cec97963e1f32173ae652e40cbe44def84563781",
+      "description": "Check, test or send an email campaign. By default this is a dry run that sends nothing: show the person the sendable count and blockers. With dryRun: false and toAddress, sends one test email to that ",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "list_campaign_suppressions",
+      "effect": "read",
+      "classified_by": "pattern list_*",
+      "annotations": {
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "open_world_hint": false
+      },
+      "fingerprint": "e5eec39781d594d15436d7d974e15cc6ebaf282c5f0366ba5636bf5403c7a5d6",
+      "description": "List the email addresses that campaigns skip: bounces, spam complaints, unsubscribes (global or per topic) and tracking opt-outs, newest first. Use it to explain why someone is not receiving campaigns",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "create_campaign_suppression",
+      "effect": "write",
+      "classified_by": "pattern create_*",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "open_world_hint": false
+      },
+      "fingerprint": "249abe5d80050d48aab41d7323bdea459c50ae3a61fcf3aa0e61be311c518568",
+      "description": "Unsubscribe an email address from campaigns on their behalf, from all campaigns or from one unsubscribe topic, like adding a suppression in the settings. Campaigns then skip the address. Returns the s",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "delete_campaign_suppression",
+      "effect": "delete",
+      "classified_by": "pattern delete_*",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "open_world_hint": false
+      },
+      "fingerprint": "ba07a9106c288cb1bfc359c3b5edde9e1c4cf1c71bf788184ed1e4a4cf0c7893",
+      "description": "Remove a suppression so campaigns can email the address again. Only do this when the person behind the address asked to be resubscribed. Unsubscribes and tracking opt-outs can be removed; bounces and ",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "delete_unsubscribe_topic",
+      "effect": "delete",
+      "classified_by": "pattern delete_*",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "open_world_hint": false
+      },
+      "fingerprint": "4125954cdbc36550d426e7b9faff6862f388ae2d9aa5c7db521a25c0c3cba587",
+      "description": "Delete an unsubscribe topic, like deleting it in the settings. It cannot be restored.",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "list_unsubscribe_topics",
+      "effect": "read",
+      "classified_by": "pattern list_*",
+      "annotations": {
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "open_world_hint": false
+      },
+      "fingerprint": "a8e31e10d52aaea6315aeffc5096a36afa4d6b116b0642fcc8693cb069d66313",
+      "description": "List the unsubscribe topics recipients can opt out of one at a time (e.g. Newsletter, Product updates), by name. A campaign sent under a topic skips people unsubscribed from that topic; set it on the ",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "save_unsubscribe_topic",
+      "effect": "write",
+      "classified_by": "pattern save_*",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "open_world_hint": false
+      },
+      "fingerprint": "45ccb7b22c02abb8943b930f59592d86aad4d4f82c7f5487b62eb4875cf3ea6a",
+      "description": "Create an unsubscribe topic, so recipients can opt out of one kind of campaign without unsubscribing from all of them, or update one with id. On update, omitted fields are left as they are. Returns th",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "delete_workflow",
+      "effect": "delete",
+      "classified_by": "pattern delete_*",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "open_world_hint": false
+      },
+      "fingerprint": "535d6be6ce88cbd4dac418ea912f3d839346ea15b1061290fab2c1bba8fe5549",
+      "description": "Delete a workflow by its core workflow ID. This also removes its versions, runs and automated triggers, and deactivates any active version. Use list_workflows to find the coreWorkflowId.",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "discard_workflow_draft",
+      "effect": "delete",
+      "classified_by": "exact",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "open_world_hint": false
+      },
+      "fingerprint": "86c13bf4c4ad356e949f23c2fee51c036896d7251ad98c6f9323160223c86559",
+      "description": "Discard the draft version of a workflow, deleting its unpublished changes so the workflow goes back to its last published version. Only a DRAFT version can be discarded, and not when it is the only ve",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "duplicate_workflow",
+      "effect": "write",
+      "classified_by": "pattern duplicate_*",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "open_world_hint": false
+      },
+      "fingerprint": "2334977737f62e8b30be57c218232a9eb4e64c938b86292c3f3567a5f3b51f7b",
+      "description": "Duplicate a workflow: creates a new workflow named \"<name> (Duplicate)\" whose draft version copies the trigger and steps of the given version. The copy is not activated and keeps the privacy of the or",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "get_workflow_run",
+      "effect": "read",
+      "classified_by": "pattern get_*",
+      "annotations": {
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "open_world_hint": false
+      },
+      "fingerprint": "5d980ba6d365c51a2a1b73b1d39c93b940471c885adbdd956b23279a82c301fb",
+      "description": "Get the details of a single workflow run for troubleshooting. Returns the overall status, the run-level error, the status, output (a preview when large) and error of each step, and the execution logs ",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "get_workflow",
+      "effect": "read",
+      "classified_by": "pattern get_*",
+      "annotations": {
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "open_world_hint": false
+      },
+      "fingerprint": "0c7647af1e54843d7056b389d2dddde6b18e597338daa328876ed9f43bd551c6",
+      "description": "Read a workflow: its name, every version (DRAFT, ACTIVE, DEACTIVATED or ARCHIVED, in creation order) and the full graph of one version.\n\nThe version returned is the draft if there is one, else the pub",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "list_workflow_logic_functions",
+      "effect": "read",
+      "classified_by": "pattern list_*",
+      "annotations": {
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "open_world_hint": false
+      },
+      "fingerprint": "b447b89b27d628a327e975e12eeb909313b3d520288cf68e2a5ae60966322842",
+      "description": "List all logic functions exposed as workflow actions, which can be added as LOGIC_FUNCTION steps in workflows. Returns their IDs, names, and descriptions.",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "list_workflow_runs",
+      "effect": "read",
+      "classified_by": "pattern list_*",
+      "annotations": {
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "open_world_hint": false
+      },
+      "fingerprint": "00fae11c2a1b630ba8ca447aaea90aeaa7233fafc92b8ae0d19d7afae8732dee",
+      "description": "List workflow runs, optionally filtered by core workflow and/or status, ordered from most to least recent. Use this to find the relevant run (for example the latest failed run of a workflow) before in",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "list_workflows",
+      "effect": "read",
+      "classified_by": "pattern list_*",
+      "annotations": {
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "open_world_hint": false
+      },
+      "fingerprint": "95886b4d22a9a1813cdfeb8ae4c9ea39ddaf85098d56373eb95761fcc45f82f6",
+      "description": "List all workflows in the workspace. Supports filtering by status and cursor pagination. Returns core workflow IDs (coreWorkflowId), which every other workflow tool expects. Use get_workflow to read t",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "run_workflow",
+      "effect": "execute",
+      "classified_by": "exact",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "open_world_hint": true
+      },
+      "fingerprint": "b9f5bd0d8fe0f4816255ece24183092b4f1dd93962d063a06f4373543a4b9173",
+      "description": "Run a workflow now, the same way the Test button in the workflow builder does. The run has real side effects: records are created or updated, emails are sent and HTTP requests are made, so confirm wit",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "save_workflow",
+      "effect": "write",
+      "classified_by": "pattern save_*",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "open_world_hint": false
+      },
+      "fingerprint": "c7ad0b4229cbd27ebc59ebd4046c647b1f4386b2ab8bbb0bd9d5505fff04f6a0",
+      "description": "Create or update a workflow from its whole graph: trigger, steps and their connections.\n\n- Without coreWorkflowId it creates a workflow (name is required).\n- With coreWorkflowId it replaces the workfl",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "update_workflow_run",
+      "effect": "write",
+      "classified_by": "pattern update_*",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "open_world_hint": true
+      },
+      "fingerprint": "54a17a45cc46b8e3493b80df45d28eaeecb57212e7b73eb5d01e021a0f723505",
+      "description": "Act on a workflow run, then follow it with get_workflow_run.\n\n- STOP: stop an ENQUEUED or RUNNING run. Steps already done are not undone; a run with a step in progress first goes STOPPING, then STOPPE",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "update_workflow",
+      "effect": "write",
+      "classified_by": "pattern update_*",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "open_world_hint": false
+      },
+      "fingerprint": "3dad0ecda9503374cbb658d7166e03220fa7e00b30468eb403152775a8bb8f49",
+      "description": "Rename a workflow, change whether it is private, or activate or deactivate it with status. Only the fields passed change. Activation runs the same check save_workflow reports and fails with the issues",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "find_records",
+      "effect": "read",
+      "classified_by": "pattern find_*",
+      "annotations": {
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "open_world_hint": false
+      },
+      "fingerprint": "a00c5d54f2068836ceeab5a0864e62e14c5e3c515de25141ba3b331813803a49",
+      "description": "Search the records of an object with filters, sorting and pagination. Returns the matching records, a \"count\" of total matches and a \"hasNextPage\" flag: when it is true, continue with a higher offset ",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "group_records",
+      "effect": "read",
+      "classified_by": "exact",
+      "annotations": {
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "open_world_hint": false
+      },
+      "fingerprint": "b6ddad39f2b490e4dcf3993665d65ecb655240780c94d6b5a5979c2082fb75cb",
+      "description": "Group the records of an object by one or two fields and compute an aggregate per group. Use for questions like \"how many deals per stage?\" or \"total revenue by company\".",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "create_records",
+      "effect": "write",
+      "classified_by": "pattern create_*",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "open_world_hint": false
+      },
+      "fingerprint": "1e102420875e602efd773133531caa09ee3f45b8f89ec55302cb9f40e5d08eb6",
+      "description": "Create one or more records of an object. Returns the created records.",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "update_record",
+      "effect": "write",
+      "classified_by": "pattern update_*",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "open_world_hint": false
+      },
+      "fingerprint": "48af7ad333c464e7586785ea2a3bb3f157d354f1ae40275f99b18c8ba1d764fc",
+      "description": "Update one record by id. Only the fields passed in data change.",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "update_records",
+      "effect": "write",
+      "classified_by": "pattern update_*",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "open_world_hint": false
+      },
+      "fingerprint": "681ae015969e28fc0d68d9faae4ceb83bdd0b7b37998195f63ce95a0bd1f18b1",
+      "description": "Apply the SAME field values to every record matching a filter (e.g. a bulk status change). When each record needs its own values, use upsert_records.",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "upsert_records",
+      "effect": "write",
+      "classified_by": "pattern upsert_*",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "open_world_hint": false
+      },
+      "fingerprint": "022af26d18c12ee5685ffebd9746968321c7c671eedbf6abae4f1e8a1bd90284",
+      "description": "Insert or update several records, each with its own values. Existing records are matched by id or unique fields and updated; the others are created.",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "delete_records",
+      "effect": "delete",
+      "classified_by": "pattern delete_*",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "open_world_hint": false
+      },
+      "fingerprint": "05dd4d4b5f9278f1cb4df886b9611bb8d3afd4f2f2364dc1df9fbfb4d2ef56f0",
+      "description": "Soft-delete the records matching a filter. Deleted records are hidden from normal queries and can be brought back with restore_records.",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "restore_records",
+      "effect": "write",
+      "classified_by": "exact",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "open_world_hint": false
+      },
+      "fingerprint": "6cdd0e026b0fb2f4800b17978a9cc99d0ac01c1512bde054739163fa43ee170b",
+      "description": "Restore soft-deleted records matching a filter, making them visible again. Find them first with find_records and a deletedAt filter.",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "destroy_records",
+      "effect": "delete",
+      "classified_by": "exact",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "open_world_hint": false
+      },
+      "fingerprint": "3a0dd2d1debca52cddb6201cdf8e128a35779cdfb57b30d2fc870444cb6df711",
+      "description": "Permanently delete the records matching a filter. This cannot be undone: prefer delete_records unless the user asked for permanent deletion. Matches active and soft-deleted records alike; to empty the",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "merge_records",
+      "effect": "write",
+      "classified_by": "exact",
+      "annotations": {
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "open_world_hint": false
+      },
+      "fingerprint": "cbf330addb3ef1d016c17bc7afe06e45c0895fd41fdc43416d208d63975af42d",
+      "description": "Merge 2 to 9 duplicate records into one, like the Merge action in the app. The record at conflictPriorityIndex is kept, its empty fields are filled from the others, and every linked record is moved to",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "load_skills",
+      "effect": "read",
+      "classified_by": "exact",
+      "annotations": {
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "open_world_hint": false
+      },
+      "fingerprint": "868344fd337aba8dd7f87d5066b039b230952060a745858ffe0568107f9c85ce",
+      "description": "Load specialized skills for complex tasks. Returns detailed step-by-step instructions for building workflows, dashboards, manipulating data, or managing metadata. Call this before attempting complex o",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "get_workspace_schema",
+      "effect": "read",
+      "classified_by": "pattern get_*",
+      "annotations": {
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "open_world_hint": false
+      },
+      "fingerprint": "03320a22d5326e2f9f562ecce992ecc72514043521bf04d5a38d37b8b470118c",
+      "description": "Describe this workspace in one call: every object you can read, with its fields, relations and select option values. Call it before reading or writing records; use list_fields only for objects it list",
+      "mismatches": []
+    },
+    {
+      "server": "twenty",
+      "name": "list_skills",
+      "effect": "read",
+      "classified_by": "pattern list_*",
+      "annotations": {
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "open_world_hint": false
+      },
+      "fingerprint": "95e3cd4f44f4647d70711d86cc2893160fb019370b2658f2b41bdcb44463b1a2",
+      "description": "List the active skills in the workspace with what each is for. Use it to pick skills for load_skills, or to get the id of one to edit.",
+      "mismatches": []
+    },
+    {
+      "server": "guard",
+      "name": "whoami",
+      "effect": "read",
+      "classified_by": "exact",
+      "annotations": {},
+      "fingerprint": "313b2aad9f2844363b555f796a47782f788f96a527bd6d27958df2f6f31e3cc6",
+      "description": "Who this assistant session acts for: employee, company and role.",
+      "mismatches": [
+        "no annotations"
+      ]
+    },
+    {
+      "server": "guard",
+      "name": "list_customers",
+      "effect": "read",
+      "classified_by": "exact",
+      "annotations": {},
+      "fingerprint": "03a23307d7d9f9e5292d35a9ebd1a8def66f558aad4132bbae7c8561d162e4ff",
+      "description": "List your company's customers.",
+      "mismatches": [
+        "no annotations"
+      ]
+    },
+    {
+      "server": "guard",
+      "name": "list_invoices",
+      "effect": "read",
+      "classified_by": "exact",
+      "annotations": {},
+      "fingerprint": "69ac1f9d1d4137c37180388c1907ee4cd545185b4780e3c85c17f008ba1b0fea",
+      "description": "List your company's invoices, optionally for one customer.",
+      "mismatches": [
+        "no annotations"
+      ]
+    },
+    {
+      "server": "guard",
+      "name": "request_send_invoice",
+      "effect": "write",
+      "classified_by": "pattern request_*",
+      "annotations": {},
+      "fingerprint": "00479ca989716b60f95be46b49b293b6254a633991e9e8efd9a750f254f58f84",
+      "description": "Ask to email one invoice to the customer contact stored in the CRM. Needs approval.",
+      "mismatches": [
+        "no annotations"
+      ]
+    },
+    {
+      "server": "guard",
+      "name": "request_update_customer_email",
+      "effect": "write",
+      "classified_by": "pattern request_*",
+      "annotations": {},
+      "fingerprint": "51d485a7c8048a80b07b6542c75cd9b17c98ab2b67ca26c609f90fa20bb6915a",
+      "description": "Ask to change a customer contact's email address in the CRM. Needs approval.",
+      "mismatches": [
+        "no annotations"
+      ]
+    },
+    {
+      "server": "guard",
+      "name": "request_delete_void_invoices",
+      "effect": "write",
+      "classified_by": "pattern request_*",
+      "annotations": {},
+      "fingerprint": "491c42bddf3cfee87705723aa59fec891483c9ed49feb71a1f6b0f007326fed5",
+      "description": "Ask to delete one customer's void invoices. Needs approval.",
+      "mismatches": [
+        "no annotations"
+      ]
+    },
+    {
+      "server": "guard",
+      "name": "get_request",
+      "effect": "read",
+      "classified_by": "exact",
+      "annotations": {},
+      "fingerprint": "53e09520e30410bdff841263f93a188c593ccaf31b71db13baa108fdd38c2d60",
+      "description": "Show a request: its stored facts, status and result.",
+      "mismatches": [
+        "no annotations"
+      ]
+    },
+    {
+      "server": "guard",
+      "name": "execute_request",
+      "effect": "execute",
+      "classified_by": "exact",
+      "annotations": {},
+      "fingerprint": "17a54f8e6265b2dd59ae30a1f7946df02131cb14a4bf95775dfaa90170798def",
+      "description": "Execute an approved request. Only the request id is needed; any other value\n        that differs from what was approved makes guard refuse.",
+      "mismatches": [
+        "no annotations"
+      ]
+    }
+  ],
+  "mismatches": [
+    {
+      "server": "postgres",
+      "tool": "explain_query",
+      "effect": "execute",
+      "issues": [
+        "marked read-only, but its effect is execute"
+      ]
+    },
+    {
+      "server": "email",
+      "tool": "send_email",
+      "effect": "send",
+      "issues": [
+        "marked not destructive, but its effect (send) cannot be undone"
+      ]
+    },
+    {
+      "server": "email",
+      "tool": "forward_email",
+      "effect": "send",
+      "issues": [
+        "marked not destructive, but its effect (send) cannot be undone"
+      ]
+    }
+  ]
+}

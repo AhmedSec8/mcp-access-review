@@ -3,7 +3,7 @@
 [project]
 name = "lab"
 classification = "classification.toml"
-policy = "../../src/mcp_access_review/lab/deploy/guard/policy.toml"
+policy = "../deploy/guard/policy.toml"
 lock = "tools.lock.json"
 
 [[servers]]
