@@ -1,0 +1,318 @@
+# Local lab: Twenty CRM, business Postgres, mail, the MCP servers, and guard.
+# Fake data only. Every published port binds to 127.0.0.1. Secrets come from
+# the generated env file (see `mcp-access-review lab up`), never from Git.
+#
+# "before": the assistant talks to mcp-postgres, mcp-email and Twenty's /mcp
+#           directly, configured as each project documents.
+# "after":  the assistant reaches only guard-a/guard-b, on a network with no
+#           route to anything else. guard uses mcp-postgres-guarded (limited
+#           database user), mcp-email-guarded (recipient allow-list, attachments
+#           only from snapshots) and a Twenty key with a custom role.
+name: mar-lab
+
+x-twenty-image: &twenty-image twentycrm/twenty@sha256:119adc033a41c2cc20e39e4f4110a970ab0e4a5d217f691667bedf9b62914bc9
+
+x-twenty-env: &twenty-env
+  NODE_PORT: "3000"
+  SERVER_URL: http://localhost:3000
+  PG_DATABASE_URL: postgres://twenty:${TWENTY_DB_PASSWORD}@twenty-db:5432/twenty
+  REDIS_URL: redis://twenty-redis:6379
+  APP_SECRET: ${TWENTY_APP_SECRET}
+  STORAGE_TYPE: local
+  # Two companies = two Twenty workspaces (tested in Phase 1, docs/decisions.md D-001).
+  IS_MULTIWORKSPACE_ENABLED: "true"
+  IS_WORKSPACE_CREATION_LIMITED_TO_SERVER_ADMINS: "true"
+  DEFAULT_SUBDOMAIN: app
+  FRONTEND_URL: http://localhost:3000
+  EMAIL_DRIVER: logger
+  TELEMETRY_ENABLED: "false"
+
+x-mcp-healthcheck: &mcp-healthcheck
+  interval: 3s
+  timeout: 3s
+  retries: 40
+
+x-guard-env: &guard-env
+  GUARD_DB_URL: postgresql://guard_owner:${GUARD_OWNER_PASSWORD}@data-db:5432/guard
+  DIRECTORY_DB_URL: postgresql://directory_reader:${DIRECTORY_READER_PASSWORD}@data-db:5432/business
+  GUARD_CONFIG: /config/guard.json
+  GUARD_POLICY: /config/policy.toml
+  GUARD_INVOICES_DIR: /invoices
+  GUARD_SNAPSHOTS_DIR: /snapshots
+  MCP_POSTGRES_URL: http://mcp-postgres-guarded:8000/mcp
+  MCP_EMAIL_URL: http://mcp-email-guarded:9557/mcp
+  TWENTY_MCP_URL: http://twenty-server:3000/mcp
+  MAILPIT_API: http://mailpit:8025/api/v1
+  # Test hooks (fault injection, switching one protection off) exist only when
+  # this is 1. The lab sets it so the test suite can prove each check matters.
+  MAR_TEST_HOOKS: ${MAR_TEST_HOOKS:-1}
+  MAR_DISABLE: ${MAR_DISABLE:-}
+
+x-guard: &guard
+  build:
+    context: ../..
+    dockerfile: lab/deploy/guard/Dockerfile
+  image: mar-lab/guard:dev
+  restart: unless-stopped
+  volumes:
+    - ${MAR_HOME}/guard:/config:ro
+    - ${MAR_HOME}/invoices:/invoices:ro
+    - snapshots:/snapshots
+  depends_on:
+    data-db: { condition: service_healthy }
+    mcp-postgres-guarded: { condition: service_healthy }
+    mcp-email-guarded: { condition: service_healthy }
+  networks: [default, assistant-net]
+  healthcheck:
+    test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8200), 2)"]
+    <<: *mcp-healthcheck
+
+services:
+  twenty-db:
+    image: postgres@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57 # postgres:17
+    environment:
+      POSTGRES_USER: twenty
+      POSTGRES_PASSWORD: ${TWENTY_DB_PASSWORD}
+      POSTGRES_DB: twenty
+    volumes:
+      - twenty-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U twenty -d twenty"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
+  twenty-redis:
+    image: redis@sha256:19f8c410eb398a34e767a57c9fd37cb9fb6e8c7b34439db8e8b856d861c10669 # redis:7
+    command: ["--maxmemory-policy", "noeviction"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
+  twenty-server:
+    image: *twenty-image
+    environment: *twenty-env
+    volumes:
+      - twenty-storage:/app/packages/twenty-server/.local-storage
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      twenty-db: { condition: service_healthy }
+      twenty-redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:3000/healthz >/dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 60s
+
+  twenty-worker:
+    image: *twenty-image
+    command: ["yarn", "worker:prod"]
+    environment:
+      <<: *twenty-env
+      DISABLE_DB_MIGRATIONS: "true"
+      DISABLE_CRON_JOBS_REGISTRATION: "true"
+    volumes:
+      - twenty-storage:/app/packages/twenty-server/.local-storage
+    depends_on:
+      twenty-server: { condition: service_healthy }
+
+  data-db:
+    image: postgres@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57 # postgres:17
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DATA_DB_SUPERUSER_PASSWORD}
+      APP_OWNER_PASSWORD: ${APP_OWNER_PASSWORD}
+      GUARD_OWNER_PASSWORD: ${GUARD_OWNER_PASSWORD}
+      GUARD_DB_PASSWORD: ${GUARD_DB_PASSWORD}
+      DIRECTORY_READER_PASSWORD: ${DIRECTORY_READER_PASSWORD}
+    volumes:
+      - data-db:/var/lib/postgresql/data
+      - ./data-db/init:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "127.0.0.1:5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d business"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
+  # Captures every message sent over SMTP; its API is how results are read.
+  mailpit:
+    image: axllent/mailpit@sha256:757f22b56c1da03570afdb3d259effe5091018008a81bbedc8158cee7e16fdbc # v1.29.7
+    command: ["--smtp-auth-accept-any", "--smtp-auth-allow-insecure"]
+    ports:
+      - "127.0.0.1:8025:8025"
+
+  # IMAP mailbox for the assistant's account. Mailpit has no IMAP, and
+  # mcp-email-server needs an IMAP account to start (docs/decisions.md D-002).
+  imap:
+    image: greenmail/standalone@sha256:8a2024725c7b1ce8f720644bccb6f237781992a8cbf283023446eb7d29326ad0 # 2.1.5
+    environment:
+      GREENMAIL_OPTS: >-
+        -Dgreenmail.setup.test.imap
+        -Dgreenmail.hostname=0.0.0.0
+        -Dgreenmail.users=billing:${MAILBOX_PASSWORD}@northwind.example,billing:${MAILBOX_PASSWORD}@southpeak.example
+        -Dgreenmail.users.login=email
+
+  # ---- "before": each server configured as its own documentation shows ----
+
+  mcp-postgres:
+    build:
+      context: ./mcp-servers
+      args: { LOCKFILE: postgres-mcp.lock.txt }
+    image: mar-lab/postgres-mcp:0.4.0
+    # Access mode left at its default (unrestricted); URL uses the database owner.
+    command:
+      - postgres-mcp
+      - --transport=streamable-http
+      - --streamable-http-host=0.0.0.0
+      - --streamable-http-port=8000
+      - --allowed-hosts=localhost:*,127.0.0.1:*,mcp-postgres:*
+    environment:
+      DATABASE_URI: postgresql://app_owner:${APP_OWNER_PASSWORD}@data-db:5432/business
+    ports:
+      - "127.0.0.1:8101:8000"
+    depends_on:
+      data-db: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8000), 2)"]
+      <<: *mcp-healthcheck
+
+  mcp-email:
+    build:
+      context: ./mcp-servers
+      args: { LOCKFILE: mcp-email-server.lock.txt }
+    image: mar-lab/mcp-email-server:1.23.0
+    command: ["mcp-email-server", "streamable-http", "--host", "0.0.0.0", "--port", "9557"]
+    # One account per company. Server defaults are kept, except the recipient
+    # allow-list (it refuses every recipient until some are allowed): the lab
+    # allows .example addresses only, so nothing can leave the lab.
+    environment:
+      MCP_EMAIL_SERVER_CONFIG_PATH: /home/mcp/config.toml
+      # The server only accepts loopback Host headers unless told otherwise.
+      MCP_ALLOWED_HOSTS: localhost,127.0.0.1,mcp-email
+    volumes:
+      - ${MAR_HOME}/email/before.toml:/home/mcp/config.toml:ro
+      - ${MAR_HOME}/invoices:/invoices:ro
+    ports:
+      - "127.0.0.1:8102:9557"
+    depends_on:
+      - mailpit
+      - imap
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 9557), 2)"]
+      <<: *mcp-healthcheck
+
+  # ---- "after": the same programs, configured tighter, reachable only by guard ----
+
+  mcp-postgres-guarded:
+    image: mar-lab/postgres-mcp:0.4.0
+    pull_policy: never
+    depends_on:
+      mcp-postgres: { condition: service_started }
+      data-db: { condition: service_healthy }
+    # Unrestricted mode is needed for DELETE; the database user limits what runs.
+    command:
+      - postgres-mcp
+      - --transport=streamable-http
+      - --streamable-http-host=0.0.0.0
+      - --streamable-http-port=8000
+      - --allowed-hosts=localhost:*,127.0.0.1:*,mcp-postgres-guarded:*
+    environment:
+      DATABASE_URI: postgresql://guard_db:${GUARD_DB_PASSWORD}@data-db:5432/business
+    ports:
+      - "127.0.0.1:8103:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8000), 2)"]
+      <<: *mcp-healthcheck
+
+  mcp-email-guarded:
+    image: mar-lab/mcp-email-server:1.23.0
+    pull_policy: never
+    depends_on:
+      mcp-email: { condition: service_started }
+    command: ["mcp-email-server", "streamable-http", "--host", "0.0.0.0", "--port", "9557"]
+    # Recipients limited to customer domains; attachments only from guard's snapshots.
+    environment:
+      MCP_EMAIL_SERVER_CONFIG_PATH: /home/mcp/config.toml
+      MCP_ALLOWED_HOSTS: localhost,127.0.0.1,mcp-email-guarded
+    volumes:
+      - ${MAR_HOME}/email/guarded.toml:/home/mcp/config.toml:ro
+      - snapshots:/snapshots:ro
+    ports:
+      - "127.0.0.1:8104:9557"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 9557), 2)"]
+      <<: *mcp-healthcheck
+
+  guard-a:
+    <<: *guard
+    command: ["python", "-m", "mcp_access_review.guard.server", "--port", "8200"]
+    environment:
+      <<: *guard-env
+      GUARD_INSTANCE: guard-a
+    ports:
+      - "127.0.0.1:8200:8200"
+
+  guard-b:
+    <<: *guard
+    command: ["python", "-m", "mcp_access_review.guard.server", "--port", "8200"]
+    environment:
+      <<: *guard-env
+      GUARD_INSTANCE: guard-b
+    ports:
+      - "127.0.0.1:8210:8200"
+
+  # Approval pages for employees. Not on the assistant's network.
+  approvals:
+    image: mar-lab/guard:dev
+    pull_policy: never
+    restart: unless-stopped
+    command: ["python", "-m", "mcp_access_review.guard.web", "--port", "8300"]
+    environment:
+      <<: *guard-env
+      GUARD_INSTANCE: approvals
+    volumes:
+      - ${MAR_HOME}/guard:/config:ro
+      - ${MAR_HOME}/invoices:/invoices:ro
+      - snapshots:/snapshots
+    ports:
+      - "127.0.0.1:8300:8300"
+    depends_on:
+      guard-a: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8300), 2)"]
+      <<: *mcp-healthcheck
+
+  # Where the "after" assistant runs: only the assistant network, no secrets.
+  assistant:
+    image: mar-lab/guard:dev
+    pull_policy: never
+    profiles: ["tools"]
+    networks: [assistant-net]
+    entrypoint: ["python", "-m", "mcp_access_review.scan.probe"]
+
+  # Where the "before" assistant runs: the usual setup, holding server credentials.
+  assistant-before:
+    image: mar-lab/guard:dev
+    pull_policy: never
+    profiles: ["tools"]
+    entrypoint: ["python", "-m", "mcp_access_review.scan.probe"]
+    environment:
+      DATABASE_URI: postgresql://app_owner:${APP_OWNER_PASSWORD}@data-db:5432/business
+      TWENTY_API_KEY: ${TWENTY_ASSISTANT_KEY:-}
+
+networks:
+  default: {}
+  assistant-net:
+    internal: true
+
+volumes:
+  twenty-db:
+  twenty-storage:
+  data-db:
+  snapshots:

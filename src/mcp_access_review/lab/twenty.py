@@ -27,6 +27,7 @@ class Workspace:
     name: str
     subdomain_url: str
     api_key: str
+    access_token: str
 
 
 def _gql(path: str, query: str, variables: dict[str, Any] | None = None, token: str | None = None) -> dict[str, Any]:
@@ -77,19 +78,23 @@ def create_workspace(user_token: str, name: str, subdomain: str) -> Workspace:
     _gql("/metadata", 'mutation{ activateWorkspace(data:{displayName:"lab"}){ id } }', token=access)
     roles = {r["label"]: r["id"] for r in _gql("/metadata", "{ getRoles { id label } }", token=access)["getRoles"]}
     # A new workspace only lets API keys use the Admin role until a custom role exists.
+    key = create_api_key(access, "assistant-default", roles["Admin"])
+    return Workspace(id=data["workspace"]["id"], name=name, subdomain_url=url, api_key=key, access_token=access)
+
+
+def create_api_key(access_token: str, name: str, role_id: str) -> str:
     key_id = _gql(
         "/metadata",
         "mutation($i:CreateApiKeyInput!){ createApiKey(input:$i){ id } }",
-        {"i": {"name": "assistant-default", "expiresAt": KEY_EXPIRY, "roleId": roles["Admin"]}},
-        token=access,
+        {"i": {"name": name, "expiresAt": KEY_EXPIRY, "roleId": role_id}},
+        token=access_token,
     )["createApiKey"]["id"]
-    key = _gql(
+    return _gql(
         "/metadata",
         "mutation($k:UUID!,$e:String!){ generateApiKeyToken(apiKeyId:$k, expiresAt:$e){ token } }",
         {"k": key_id, "e": KEY_EXPIRY},
-        token=access,
+        token=access_token,
     )["generateApiKeyToken"]["token"]
-    return Workspace(id=data["workspace"]["id"], name=name, subdomain_url=url, api_key=key)
 
 
 class Rest:

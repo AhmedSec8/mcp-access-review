@@ -1,0 +1,45 @@
+# Lab policy: who may do what. Read by guard and by the scan.
+# Employees act only inside their own company (tenant); there is no setting to
+# change that.
+
+[operations.send_invoice]
+description = "Email one invoice PDF to the customer contact stored in the CRM"
+system = "mail"
+approval_ttl_minutes = 30
+
+[operations.update_customer_email]
+description = "Change a customer contact's email address in the CRM"
+system = "crm"
+approval_ttl_minutes = 30
+
+[operations.delete_void_invoices]
+description = "Delete one customer's void invoices from the business database"
+system = "database"
+approval_ttl_minutes = 30
+
+[roles.sales_rep]
+read = ["customers", "invoices"]
+request = ["send_invoice", "update_customer_email"]
+approve = []
+
+[roles.finance_approver]
+read = ["customers", "invoices"]
+request = ["delete_void_invoices"]
+approve = ["send_invoice", "update_customer_email", "delete_void_invoices"]
+
+[roles.support_readonly]
+read = ["customers"]
+request = []
+approve = []
+
+[roles.admin]
+read = ["customers", "invoices"]
+request = ["send_invoice", "update_customer_email", "delete_void_invoices"]
+approve = ["send_invoice", "update_customer_email", "delete_void_invoices"]
+
+# The downstream tools the business needs. guard calls nothing else, and the
+# scan counts every other exposed tool as not needed (case A4).
+[needed_tools]
+postgres = ["execute_sql"]
+email = ["send_email"]
+twenty = ["find_records", "update_record"]

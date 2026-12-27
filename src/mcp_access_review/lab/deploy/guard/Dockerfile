@@ -1,11 +1,7 @@
 # syntax=docker/dockerfile:1
-# One image per MCP server, each in its own virtualenv, installed at build
-# time from a hash-locked requirements file (never at run time).
+# guard, the approval pages and the assistant probe share this image.
 FROM python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
-ARG LOCKFILE
-COPY ${LOCKFILE} /tmp/requirements.txt
-# The optional "extra_ca" build secret is only for builds behind a proxy that
-# re-signs TLS (see deploy/compose.proxy.yaml). Nothing of it stays in the image.
+COPY lab/deploy/guard/requirements.lock.txt /tmp/requirements.txt
 RUN --mount=type=secret,id=extra_ca \
     set -e; \
     if [ -s /run/secrets/extra_ca ]; then \
@@ -16,7 +12,9 @@ RUN --mount=type=secret,id=extra_ca \
     uv venv /opt/venv; \
     uv pip install --no-cache --python /opt/venv/bin/python --require-hashes -r /tmp/requirements.txt; \
     rm -f /tmp/ca.pem; \
-    useradd --create-home --uid 10001 mcp
-ENV PATH=/opt/venv/bin:$PATH
-USER mcp
-WORKDIR /home/mcp
+    useradd --create-home --uid 10001 guard; \
+    mkdir -p /snapshots && chown 10001:10001 /snapshots
+COPY . /app/mcp_access_review
+ENV PATH=/opt/venv/bin:$PATH PYTHONPATH=/app PYTHONDONTWRITEBYTECODE=1
+USER guard
+WORKDIR /home/guard

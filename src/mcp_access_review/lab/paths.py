@@ -1,28 +1,43 @@
-"""Where the lab keeps its generated secrets and state."""
+"""Where the lab keeps its generated secrets and state.
+
+MAR_HOME (default: $XDG_STATE_HOME/mcp-access-review, else
+~/.local/state/mcp-access-review) holds the env file with generated passwords,
+lab.json with API keys and tokens, invoice files and guard's config. Nothing
+there is committed; `lab down` deletes it.
+"""
 
 from __future__ import annotations
 
 import os
 from pathlib import Path
 
+DEPLOY_DIR = Path(__file__).resolve().parent / "deploy"
+PACKAGE_DIR = Path(__file__).resolve().parents[1]
 
-def repo_root() -> Path:
-    env = os.environ.get("MAR_ROOT")
+
+def mar_home() -> Path:
+    env = os.environ.get("MAR_HOME")
     if env:
-        return Path(env)
-    return Path(__file__).resolve().parents[3]
+        path = Path(env)
+    else:
+        base = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state")
+        path = base / "mcp-access-review"
+    return path.resolve()
 
 
 def state_dir() -> Path:
-    path = repo_root() / ".state"
-    path.mkdir(mode=0o700, exist_ok=True)
+    path = mar_home()
+    path.mkdir(mode=0o700, parents=True, exist_ok=True)
     return path
 
 
+def env_file() -> Path:
+    return mar_home() / "lab.env"
+
+
 def env_value(name: str) -> str:
-    """Read one value from deploy/.env, which scripts/up.sh generates."""
-    env_file = repo_root() / "deploy" / ".env"
-    for line in env_file.read_text().splitlines():
+    """Read one value from the generated lab env file."""
+    for line in env_file().read_text().splitlines():
         if line.startswith(f"{name}="):
             return line.split("=", 1)[1]
-    raise KeyError(f"{name} is not set in {env_file}")
+    raise KeyError(f"{name} is not set in {env_file()}")
