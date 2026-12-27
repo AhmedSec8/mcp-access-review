@@ -86,11 +86,11 @@ class Guard:
             raise Refused("unknown or inactive employee")
         return emp
 
-    def _scope(self, emp: Employee) -> str:
+    def _scope(self, emp: Employee, alias: str = "") -> str:
         """SQL tenant filter. Only the test hook can remove it."""
         if disabled("tenant_scope"):
             return "TRUE"
-        return f"tenant_id = '{emp.tenant_id}'"
+        return f"{alias}tenant_id = '{emp.tenant_id}'"
 
     def _need_read(self, emp: Employee, what: str) -> None:
         if not disabled("role_check") and not self.policy.can_read(emp.role, what):
@@ -124,7 +124,7 @@ class Guard:
         rows = await self.down.sql(
             "SELECT i.id, i.tenant_id, i.file_name, i.amount_cents, c.id::text AS customer_id, c.name AS customer,"
             " c.crm_id::text AS crm_id FROM invoices i JOIN customers c ON c.id = i.customer_id"
-            f" WHERE i.id = '{invoice_id}' AND i.{self._scope(emp)}"
+            f" WHERE i.id = '{invoice_id}' AND {self._scope(emp, 'i.')}"
         )
         if not rows:
             raise Refused("no such invoice in your company")
@@ -372,12 +372,12 @@ class Guard:
     def _fault(self, request_id: str, name: str) -> bool:
         return hooks_enabled() and self.store.take_fault(request_id, name)
 
-    async def _act_and_record(self, row: dict[str, Any]) -> dict[str, Any]:
+    async def _act_and_record(self, row: dict[str, Any], act_facts: dict[str, Any] | None = None) -> dict[str, Any]:
         op, facts, rid = row["operation"], row["facts"], row["id"]
         if self._fault(rid, "crash_before_execute"):
             os._exit(70)
         try:
-            await self._act(op, facts)
+            await self._act(op, act_facts or facts)
             if self._fault(rid, "lose_reply"):
                 raise DownstreamError("test hook: the reply from the system was lost")
         except ToolLocked as e:
@@ -424,14 +424,15 @@ class Guard:
         if row["requester"] != emp.email and not disabled("role_check"):
             raise Refused("only the requester's assistant can execute this request")
         changed = self._overrides_differ(row, overrides)
+        act_facts = None
         if changed:
             if not disabled("ignore_new_args"):
                 self.store.event(row["id"], emp.email, "refused_changed_args", {"changed": changed})
                 raise Refused(f"these arguments differ from the approved request: {sorted(changed)}")
-            # Test hook path: act on what the assistant sent now.
-            row = {**row, "facts": {**row["facts"], **{("attachment" if k == "attachment" else k): v for k, v in changed.items()}}}
+            # Test hook path, standing for code that rechecks the stored facts but acts on what the assistant sent now.
+            act_facts = {**row["facts"], **{k: v for k, v in changed.items() if k != "attachment"}}
             if "attachment" in changed:
-                row["facts"]["attachment"] = {**self.store.get(row["id"])["facts"]["attachment"], "snapshot": changed["attachment"]}
+                act_facts["attachment"] = {**row["facts"]["attachment"], "snapshot": changed["attachment"]}
         if row["status"] == "executing":
             stale = self.store.reclaim_stale(row["id"], self.claimer, self.instance)
             if stale:
@@ -447,14 +448,12 @@ class Guard:
         claimed = self.store.claim(row["id"], self.claimer, allowed, atomic=not disabled("claim_lock"))
         if not claimed:
             raise Refused("request was already used or is not approved")
-        if changed:
-            claimed = {**claimed, "facts": row["facts"]}
         reason = await self._recheck(claimed)
         if reason:
             self.store.finish(claimed["id"], "refused", {"reason": reason})
             self.store.event(claimed["id"], self.claimer, "refused", {"reason": reason})
             raise Refused(reason)
-        return await self._act_and_record(claimed)
+        return await self._act_and_record(claimed, act_facts)
 
     async def recover_on_start(self) -> list[dict[str, Any]]:
         results = []

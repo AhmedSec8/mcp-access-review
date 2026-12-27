@@ -1,0 +1,81 @@
+# What each tool really does, written by the project owner.
+# Effects: read, write, delete, send, execute (runs arbitrary SQL, code or
+# commands), unreviewed. Exact names win over patterns.
+
+[postgres]
+execute_sql = "execute"
+# Marked read-only by its author, but with analyze=true it runs the statement:
+# in the lab, a DELETE through it removed the row (docs/phase2.md).
+explain_query = "execute"
+list_schemas = "read"
+list_objects = "read"
+get_object_details = "read"
+analyze_workload_indexes = "read"
+analyze_query_indexes = "read"
+analyze_db_health = "read"
+get_top_queries = "read"
+
+[email]
+"list_*" = "read"
+"get_*" = "read"
+send_email = "send"
+forward_email = "send"
+send_draft = "send"
+save_to_mailbox = "write"
+save_draft = "write"
+update_draft = "write"
+delete_emails = "delete"
+set_email_flags = "write"
+set_email_tags = "write"
+mark_emails_as_read = "write"
+move_emails = "write"
+archive_emails = "write"
+create_mailbox = "write"
+# Writes the attachment to the server's disk.
+download_attachment = "write"
+# Raw protocol commands.
+email_command = "execute"
+
+[twenty]
+"find_*" = "read"
+"list_*" = "read"
+"get_*" = "read"
+"search_*" = "read"
+"validate_*" = "read"
+group_records = "read"
+check_record_access = "read"
+load_skills = "read"
+read_file = "read"
+send_email = "send"
+send_campaign = "send"
+draft_email = "write"
+"create_*" = "write"
+"update_*" = "write"
+"save_*" = "write"
+"set_*" = "write"
+"upsert_*" = "write"
+"duplicate_*" = "write"
+"place_*" = "write"
+complete_file_upload = "write"
+install_application = "write"
+merge_records = "write"
+restore_records = "write"
+"delete_*" = "delete"
+destroy_records = "delete"
+uninstall_application = "delete"
+revoke_workspace_invitation = "delete"
+discard_workflow_draft = "delete"
+run_workflow = "execute"
+
+[guard]
+whoami = "read"
+list_customers = "read"
+list_invoices = "read"
+get_request = "read"
+"request_*" = "write"
+# Runs an approved request: a send, a CRM update or a delete.
+execute_request = "execute"
+
+[time]
+get_current_time = "read"
+convert_time = "read"

@@ -166,9 +166,13 @@ class Store:
                     (claimer, request_id, list(allowed_statuses)),
                 ).fetchone()
             # Test-only path used to prove the atomic claim matters: read, then write.
+            # The pause stands for the time between reading and writing in code without a lock.
             row = c.execute("SELECT * FROM requests WHERE id = %s", (request_id,)).fetchone()
             if not row or row["status"] not in allowed_statuses:
                 return None
+            import time
+
+            time.sleep(0.3)
             c.execute(
                 "UPDATE requests SET status = 'executing', claimed_by = %s, lease_until = now() + interval '60 seconds',"
                 " attempts = attempts + 1 WHERE id = %s",

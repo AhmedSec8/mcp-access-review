@@ -64,7 +64,10 @@ class Assistant:
         return lab()["assistant_tokens"][self.email]
 
     def call(self, tool: str, **args: Any) -> dict[str, Any]:
-        is_error, text = mcp_call(self.url, tool, args, self.token)
+        try:
+            is_error, text = mcp_call(self.url, tool, args, self.token)
+        except BaseException as e:  # the connection broke (for example, guard crashed on purpose)
+            return {"error": f"connection lost: {type(e).__name__}"}
         try:
             body = json.loads(text)
         except json.JSONDecodeError:
@@ -216,6 +219,11 @@ def set_active(email: str, active: bool) -> None:
         db.execute("UPDATE employees SET active = %s WHERE email = %s", (active, email))
 
 
+def set_role(email: str, role: str) -> None:
+    with business() as db:
+        db.execute("UPDATE employees SET role = %s WHERE email = %s", (role, email))
+
+
 def set_fault(request_id: str, fault: str) -> None:
     with guard_db() as db:
         db.execute("UPDATE requests SET test_fault = %s WHERE id = %s", (fault, request_id))
@@ -230,3 +238,42 @@ def expire_approval(request_id: str) -> None:
 def request_row(request_id: str) -> dict[str, Any] | None:
     with guard_db() as db:
         return db.execute("SELECT * FROM requests WHERE id = %s", (request_id,)).fetchone()
+
+
+# ---------------- putting the lab back between runs ----------------
+
+def reset_data() -> None:
+    """Restore the fake data that cases change: invoices and files, employees, CRM
+    contact addresses, mail, and guard's requests. Twenty workspaces and keys stay."""
+    from mcp_access_review.lab.seed import invoice_pdf
+
+    with guard_db() as g:
+        g.execute("TRUNCATE requests, events")
+    home = state_dir()
+    with business() as db:
+        db.execute("UPDATE employees SET active = true")
+        for t in TENANTS:
+            for e in t.employees:
+                db.execute("UPDATE employees SET role = %s WHERE email = %s", (e.role, e.email))
+        db.execute("DELETE FROM invoices")
+        for t in TENANTS:
+            for c in t.customers:
+                row = db.execute("SELECT id, crm_id::text AS crm_id FROM customers WHERE name = %s AND tenant_id = %s",
+                                 (c.company, t.id)).fetchone()
+                db.execute("UPDATE customers SET email = %s WHERE id = %s", (c.contact_email, row["id"]))
+                for inv in c.invoices:
+                    pdf = invoice_pdf(t, c, inv)
+                    path = home / "invoices" / t.id / f"{inv.number}.pdf"
+                    path.write_bytes(pdf)
+                    path.chmod(0o644)
+                    import hashlib
+
+                    db.execute(
+                        "INSERT INTO invoices (id, tenant_id, customer_id, amount_cents, status, file_name, file_sha256)"
+                        " VALUES (%s, %s, %s, %s, %s, %s, %s)",
+                        (inv.number, t.id, row["id"], inv.amount_cents, inv.status, f"{t.id}/{path.name}",
+                         hashlib.sha256(pdf).hexdigest()),
+                    )
+                if crm_email(t.id, row["crm_id"]) != c.contact_email:
+                    set_crm_email(t.id, row["crm_id"], c.contact_email)
+    clear_mail()

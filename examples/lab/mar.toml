@@ -1,0 +1,25 @@
+# The lab as a project to review. `mcp-access-review demo` sets the
+# environment variables from the lab's generated state.
+[project]
+name = "lab"
+classification = "classification.toml"
+policy = "../../src/mcp_access_review/lab/deploy/guard/policy.toml"
+lock = "tools.lock.json"
+
+[[servers]]
+name = "postgres"
+url = "http://127.0.0.1:8101/mcp"
+
+[[servers]]
+name = "email"
+url = "http://127.0.0.1:8102/mcp"
+
+[[servers]]
+name = "twenty"
+url = "http://localhost:3000/mcp"
+headers = { authorization = "Bearer ${MAR_TWENTY_KEY}" }
+
+[[servers]]
+name = "guard"
+url = "http://127.0.0.1:8200/mcp"
+headers = { authorization = "Bearer ${MAR_GUARD_TOKEN}" }

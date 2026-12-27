@@ -1,0 +1,15 @@
+# A project this tool was not written for: the reference "time" MCP server,
+# started over stdio. Used to show the review runs on a new config without
+# code changes (Phase 2 and Phase 7). Install it first, so nothing is
+# downloaded while the review runs:
+#   uv tool install mcp-server-time==2026.12.25
+[project]
+name = "other-project"
+classification = "classification.toml"
+lock = "tools.lock.json"
+
+[[servers]]
+name = "time"
+transport = "stdio"
+command = "mcp-server-time"
+args = ["--local-timezone", "UTC"]

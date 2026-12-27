@@ -70,15 +70,21 @@ class Downstream:
         return ServerSpec(server, "http", url=self.urls[server], headers=headers)
 
     async def call(self, server: str, tool: str, arguments: dict[str, Any], tenant_id: str | None = None) -> Any:
+        locked: str | None = None
+        result = None
+        # Errors are raised only after the session closes, so they are not wrapped in a task-group error.
         async with session(self._spec(server, tenant_id)) as s:
             if not disabled("tool_lock"):
                 reviewed = self.config.reviewed(server, tenant_id)
                 live = {t.name: tool_fingerprint(t) for t in await list_tools(s)}
                 if tool not in reviewed:
-                    raise ToolLocked(f"{server}.{tool} has not been reviewed; it stays locked")
-                if live.get(tool) != reviewed[tool]:
-                    raise ToolLocked(f"{server}.{tool} changed since it was reviewed; it stays locked until a person reviews it")
-            result = await call(s, tool, arguments)
+                    locked = f"{server}.{tool} has not been reviewed; it stays locked"
+                elif live.get(tool) != reviewed[tool]:
+                    locked = f"{server}.{tool} changed since it was reviewed; it stays locked until a person reviews it"
+            if locked is None:
+                result = await call(s, tool, arguments)
+        if locked:
+            raise ToolLocked(locked)
         if result.is_error:
             raise DownstreamError(f"{server}.{tool}: {result.text[:300]}")
         return result.text

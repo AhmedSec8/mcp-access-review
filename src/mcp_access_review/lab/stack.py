@@ -96,7 +96,7 @@ def up() -> None:
 
 def restart_guards(disable: str = "") -> None:
     """Recreate guard containers, optionally with one protection switched off (tests only)."""
-    compose("up", "-d", "--wait", "--no-deps", "guard-a", "guard-b", "approvals", env={"MAR_DISABLE": disable})
+    compose("up", "-d", "--wait", "--no-deps", "guard-a", "guard-b", "approvals", env={"MAR_DISABLE": disable}, capture=True)
 
 
 def wait_healthy(service: str, timeout: float = 90) -> None:
