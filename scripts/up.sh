@@ -23,4 +23,13 @@ files=(-f "$root/deploy/compose.yaml")
 # Behind a TLS-re-signing proxy, set EXTRA_CA_FILE to its CA bundle.
 if [ -n "${EXTRA_CA_FILE:-}" ]; then files+=(-f "$root/deploy/compose.proxy.yaml"); fi
 
+mkdir -p "$root/.state/invoices"
+chmod 700 "$root/.state"; chmod 755 "$root/.state/invoices"
+
 docker compose "${files[@]}" --env-file "$envfile" up -d --build --wait
+
+cd "$root"
+if [ ! -f "$root/.state/lab.json" ]; then
+  uv run --frozen mcp-access-review lab seed
+fi
+uv run --frozen mcp-access-review lab check

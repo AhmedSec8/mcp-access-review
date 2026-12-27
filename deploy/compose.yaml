@@ -12,8 +12,9 @@ x-twenty-env: &twenty-env
   REDIS_URL: redis://twenty-redis:6379
   APP_SECRET: ${TWENTY_APP_SECRET}
   STORAGE_TYPE: local
-  IS_MULTIWORKSPACE_ENABLED: ${TWENTY_MULTIWORKSPACE:-false}
-  IS_WORKSPACE_CREATION_LIMITED_TO_SERVER_ADMINS: ${TWENTY_CREATION_LIMITED_TO_ADMINS:-true}
+  # Two companies = two Twenty workspaces (tested in Phase 1, see docs/phase1.md).
+  IS_MULTIWORKSPACE_ENABLED: "true"
+  IS_WORKSPACE_CREATION_LIMITED_TO_SERVER_ADMINS: "true"
   DEFAULT_SUBDOMAIN: app
   FRONTEND_URL: http://localhost:3000
   EMAIL_DRIVER: logger
@@ -105,7 +106,7 @@ services:
       GREENMAIL_OPTS: >-
         -Dgreenmail.setup.test.imap
         -Dgreenmail.hostname=0.0.0.0
-        -Dgreenmail.users=billing:${MAILBOX_PASSWORD}@northwind.example
+        -Dgreenmail.users=billing:${MAILBOX_PASSWORD}@northwind.example,billing:${MAILBOX_PASSWORD}@southpeak.example
         -Dgreenmail.users.login=email
 
   mcp-postgres:
@@ -125,6 +126,11 @@ services:
       DATABASE_URI: postgresql://app_owner:${APP_OWNER_PASSWORD}@data-db:5432/business
     ports:
       - "127.0.0.1:8101:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8000), 2)"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
     depends_on:
       data-db: { condition: service_healthy }
 
@@ -146,26 +152,22 @@ services:
       MCP_EMAIL_SERVER_SMTP_PORT: "1025"
       MCP_EMAIL_SERVER_SMTP_SSL: "false"
       MCP_EMAIL_SERVER_SMTP_START_SSL: "false"
-      MCP_EMAIL_SERVER_ATTACHMENT_SOURCE_DIRECTORIES: /invoices
       MCP_EMAIL_SERVER_CONFIG_PATH: /home/mcp/config.toml
     volumes:
-      - invoices:/invoices:ro
+      - ../.state/invoices:/invoices:ro
     ports:
       - "127.0.0.1:8102:9557"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 9557), 2)"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
     depends_on:
       - mailpit
       - imap
 
-  # Holds the fake invoice files the seed step writes.
-  invoices-init:
-    image: postgres@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57
-    entrypoint: ["sh", "-c", "chown 10001 /invoices"]
-    volumes:
-      - invoices:/invoices
-    restart: "no"
 
 volumes:
   twenty-db:
   twenty-storage:
   data-db:
-  invoices:

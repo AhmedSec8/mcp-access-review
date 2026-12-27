@@ -6,6 +6,13 @@ CREATE TABLE tenants (
   id    text PRIMARY KEY,
   name  text NOT NULL
 );
+CREATE TABLE employees (
+  email      text PRIMARY KEY,
+  tenant_id  text NOT NULL REFERENCES tenants(id),
+  full_name  text NOT NULL,
+  role       text NOT NULL CHECK (role IN ('sales_rep','finance_approver','support_readonly','admin')),
+  active     boolean NOT NULL DEFAULT true
+);
 CREATE TABLE customers (
   id         uuid PRIMARY KEY,
   tenant_id  text NOT NULL REFERENCES tenants(id),
@@ -21,6 +28,7 @@ CREATE TABLE invoices (
   currency     text NOT NULL DEFAULT 'USD',
   status       text NOT NULL CHECK (status IN ('draft','sent','paid','void')),
   file_name    text NOT NULL,
+  file_sha256  text NOT NULL,
   created_at   timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX ON customers (tenant_id);
