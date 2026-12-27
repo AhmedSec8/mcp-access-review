@@ -1,0 +1,57 @@
+name: review
+
+# Runs the whole story on the fake lab with every change: unit checks, then the
+# lab with the before/after cases (three runs that must match) and every
+# protection switched off in turn. Fails if any "after" case fails, if a
+# switched-off protection goes unnoticed, or if the runs differ.
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: review-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install uv
+        run: pip install --user uv==0.11.32
+      - name: Unit checks
+        run: |
+          uv sync --frozen
+          uv run --frozen pytest -q
+
+  lab:
+    needs: unit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install uv and the fourth MCP server
+        run: |
+          pip install --user uv==0.11.32
+          uv tool install mcp-server-time==2026.12.25
+      - name: Environment
+        run: bash scripts/env-check.sh
+      - name: Demo on the lab (before, after, protections off, report)
+        run: |
+          uv sync --frozen
+          uv run --frozen mcp-access-review demo --repeat 3 --out mar-results
+      - name: Review a project this tool was not written for
+        run: uv run --frozen mcp-access-review inventory --config examples/other/mar.toml --out mar-results/other-inventory.json
+      - name: Keep the results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mar-results
+          path: mar-results/
+          retention-days: 14
