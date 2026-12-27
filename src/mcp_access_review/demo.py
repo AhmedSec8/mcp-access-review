@@ -98,7 +98,7 @@ def run_demo(out_dir: Path, lang: str, repeat: int, mutation: bool, keep_lab: bo
 
     from mcp_access_review.reconcile import cases as rcases
 
-    print(f"4/6 reconcile: every change against every approval, {repeat} run(s); about 8 minutes a run", flush=True)
+    print(f"4/6 reconcile: every change against every approval, {repeat} run(s); about 20 minutes a run", flush=True)
     rec = rcases.run(repeat)
     (out_dir / "reconcile.json").write_text(json.dumps(rec, indent=2, default=str))
 

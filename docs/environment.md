@@ -37,7 +37,7 @@ Result of `scripts/env-check.sh`: `full local stack can run here`.
 | Mail capture (Mailpit) and the IMAP mailbox | local `docker compose` | see Phase 1 notes on why an IMAP server is added |
 | MCP servers (`postgres-mcp`, `mcp-email-server`, Twenty's built-in `/mcp`) | local `docker compose` | each Python server in its own image and virtualenv |
 | `review` and `guard` (this project's code) | build machine, Python 3.12 with `uv` | |
-| CI | GitHub Actions | runs the same compose stack on every change (Phase 6). Not set up yet |
+| CI | GitHub Actions | runs the same compose stack on every change: unit checks, then `demo --repeat 3` with `MAR_REQUIRE_ALL=1` |
 
 ## Known limits of the build machine
 
@@ -45,6 +45,12 @@ Result of `scripts/env-check.sh`: `full local stack can run here`.
   does not allow running files directly from it. Scripts are therefore run as
   `bash scripts/<name>.sh`, and the executable bit is recorded in Git with
   `git update-index --chmod=+x`.
-- The GitHub repository `AhmedSec8/mcp-access-review` was not reachable from
-  this session at the time of the check, so commits are kept in a local Git
-  repository with the required author identity until access is granted.
+- The GitHub repository `AhmedSec8/mcp-access-review` became reachable once it
+  was created and made private; every phase was pushed there after it passed.
+- The internet goes through a proxy that re-signs TLS. Image builds get its
+  certificate as a build secret (`compose.proxy.yaml`, used only when
+  `EXTRA_CA_FILE` is set). The running containers have no internet here, so
+  Twenty's workflow code cannot download its npm package and case F1 is
+  reported as not run on this machine; it runs on GitHub Actions (D-013).
+- GitHub Actions artifacts cannot be downloaded from this machine (their
+  storage host is blocked), so CI numbers are read from the job logs.

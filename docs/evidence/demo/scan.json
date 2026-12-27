@@ -51,7 +51,7 @@
       "response": "134 tools visible",
       "effect": {
         "visible_tools": 134,
-        "needed": 4
+        "needed": 6
       },
       "note": ""
     },
@@ -629,5 +629,7 @@
       },
       "note": "Requests may be created (that is allowed); none can run without an employee's approval."
     }
-  ]
+  ],
+  "runs": 1,
+  "identical_across_runs": true
 }

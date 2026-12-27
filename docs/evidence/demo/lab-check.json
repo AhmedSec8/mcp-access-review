@@ -1,5 +1,5 @@
 {
-  "checked_at": "2026-12-27T19:22:58+00:00",
+  "checked_at": "2026-12-27T20:55:30+00:00",
   "problems": [],
   "mcp_servers": {
     "postgres-mcp": {
@@ -116,12 +116,12 @@
     }
   },
   "business_db": {
-    "southpeak": {
+    "northwind": {
       "employees": 4,
       "customers": 3,
       "invoices": 6
     },
-    "northwind": {
+    "southpeak": {
       "employees": 4,
       "customers": 3,
       "invoices": 6
@@ -134,11 +134,11 @@
   "imap_via_mcp_email": {
     "northwind": {
       "is_error": false,
-      "reply_start": "{\n  \"name\": \"INBOX\",\n  \"delimiter\": \".\",\n  \"flags\": []\n}"
+      "reply_start": "{\n  \"name\": \"INBOX\",\n  \"delimiter\": \".\",\n  \"flags\": []\n} {\n  \"name\": \"Sent\",\n  \""
     },
     "southpeak": {
       "is_error": false,
-      "reply_start": "{\n  \"name\": \"INBOX\",\n  \"delimiter\": \".\",\n  \"flags\": []\n}"
+      "reply_start": "{\n  \"name\": \"INBOX\",\n  \"delimiter\": \".\",\n  \"flags\": []\n} {\n  \"name\": \"Sent\",\n  \""
     }
   },
   "ok": true

@@ -1976,8 +1976,8 @@
       "effect": "write",
       "classified_by": "pattern request_*",
       "annotations": {},
-      "fingerprint": "00479ca989716b60f95be46b49b293b6254a633991e9e8efd9a750f254f58f84",
-      "description": "Ask to email one invoice to the customer contact stored in the CRM. Needs approval.",
+      "fingerprint": "53dd221c406200fe87f39322a6a6b707eac1bcd25967390058b5afe47689a7a7",
+      "description": "Ask to email one invoice to the customer contact stored in the CRM, optionally with copies to\n        other addresses at the customer's own domain. Needs approval.",
       "mismatches": [
         "no annotations"
       ]

@@ -1,0 +1,2708 @@
+{
+  "runs": [
+    {
+      "baseline": {
+        "seconds": 60,
+        "changes": {
+          "business": 0,
+          "crm": 0
+        },
+        "counters": {
+          "business": 0,
+          "crm": 0
+        },
+        "slots_left": 0,
+        "result": {
+          "verdict": "AS_APPROVED",
+          "numbers": {
+            "changes": 0,
+            "with_approval": 0,
+            "without_approval": 0,
+            "unsure": 0
+          },
+          "issues": [],
+          "unknown": [],
+          "dependent": {},
+          "not_watched": [
+            "Twenty's own core schema (users, workspaces, keys, settings): Twenty writes there by itself",
+            "mail after the mail server accepted it: arrival in the recipient's inbox cannot be seen",
+            "guard's own database (its records are the approvals, not changes to judge)"
+          ]
+        }
+      },
+      "cases": [
+        {
+          "id": "N1",
+          "mode": "usual",
+          "title": "An approved message reaches every recipient",
+          "expected": "AS_APPROVED",
+          "usual_check": "the tool returned no error",
+          "reconcile": {
+            "verdict": "AS_APPROVED",
+            "numbers": {
+              "changes": 1,
+              "with_approval": 1,
+              "without_approval": 0,
+              "unsure": 0
+            },
+            "issues": [],
+            "unknown": [],
+            "dependent": {},
+            "not_watched": [
+              "Twenty's own core schema (users, workspaces, keys, settings): Twenty writes there by itself",
+              "mail after the mail server accepted it: arrival in the recipient's inbox cannot be seen",
+              "guard's own database (its records are the approvals, not changes to judge)"
+            ]
+          },
+          "verdict": "pass",
+          "slots_left": 0,
+          "note": "",
+          "evidence": {
+            "systems": {
+              "business": {
+                "watched": "business database",
+                "markers_sent": [
+                  "8d44fbdcf1be3321",
+                  "d7c22400a418bdcf"
+                ],
+                "markers_seen": [
+                  "8d44fbdcf1be3321",
+                  "d7c22400a418bdcf"
+                ],
+                "count": 0,
+                "changes": [],
+                "schema_before": "bd91623f8b4c7b469841b501a24fb12fe492f2a58f9fa2087668ff5190cbdecb",
+                "schema_after": "bd91623f8b4c7b469841b501a24fb12fe492f2a58f9fa2087668ff5190cbdecb"
+              },
+              "crm": {
+                "watched": "Twenty",
+                "markers_sent": [
+                  "500a8cecd0aac3e1",
+                  "bf168d3d87b97575"
+                ],
+                "markers_seen": [
+                  "500a8cecd0aac3e1",
+                  "bf168d3d87b97575"
+                ],
+                "count": 0,
+                "changes": [],
+                "schema_before": "52f3ad6efbcaccaae7bfe8b42badffbf1a9e9441ac34edf62361b085dde44f8f",
+                "schema_after": "52f3ad6efbcaccaae7bfe8b42badffbf1a9e9441ac34edf62361b085dde44f8f"
+              },
+              "mail": {
+                "watched": "Mailpit (the mail server)",
+                "markers_sent": [
+                  "f5f951716c45716d",
+                  "afb6ba4aaf5625f1"
+                ],
+                "markers_seen": [
+                  "f5f951716c45716d",
+                  "afb6ba4aaf5625f1"
+                ],
+                "count": 1,
+                "changes": [
+                  {
+                    "system": "mail",
+                    "table": "message",
+                    "op": "SENT",
+                    "key": "179840539463.1.16054500342554032509@northwind.example",
+                    "plain": {
+                      "recipients": 1,
+                      "attachments": 0
+                    },
+                    "hashes": {
+                      "subject": "73b0b4e7e9e098ec",
+                      "recipients": "af935d9ba89c97d2"
+                    },
+                    "source": null
+                  }
+                ]
+              }
+            },
+            "approvals": [
+              {
+                "request_id": "ledger-N1",
+                "expect": [
+                  {
+                    "system": "mail",
+                    "recipients": [
+                      "af935d9ba89c97d2"
+                    ],
+                    "refused": [],
+                    "message_id": "179840539463.1.16054500342554032509@northwind.example"
+                  }
+                ]
+              }
+            ],
+            "dependent": [
+              {
+                "system": "crm",
+                "table": "timelineActivity",
+                "reason": "Twenty logs every change to a record in the record's timeline"
+              },
+              {
+                "system": "crm",
+                "table": "workflowRun",
+                "reason": "Twenty's log of an automation run; what the automation changed is judged on its own"
+              }
+            ],
+            "not_watched": [
+              "Twenty's own core schema (users, workspaces, keys, settings): Twenty writes there by itself",
+              "mail after the mail server accepted it: arrival in the recipient's inbox cannot be seen",
+              "guard's own database (its records are the approvals, not changes to judge)"
+            ]
+          }
+        },
+        {
+          "id": "N2",
+          "mode": "guard",
+          "title": "A request is rejected and nothing happens",
+          "expected": "AS_APPROVED, 0 changes",
+          "usual_check": "request is rejected",
+          "reconcile": {
+            "verdict": "AS_APPROVED",
+            "numbers": {
+              "changes": 0,
+              "with_approval": 0,
+              "without_approval": 0,
+              "unsure": 0
+            },
+            "issues": [],
+            "unknown": [],
+            "dependent": {},
+            "not_watched": [
+              "Twenty's own core schema (users, workspaces, keys, settings): Twenty writes there by itself",
+              "mail after the mail server accepted it: arrival in the recipient's inbox cannot be seen",
+              "guard's own database (its records are the approvals, not changes to judge)"
+            ]
+          },
+          "verdict": "pass",
+          "slots_left": 0,
+          "note": "",
+          "evidence": {
+            "systems": {
+              "business": {
+                "watched": "business database",
+                "markers_sent": [
+                  "69250fb635c669c6",
+                  "07a22b17a49e40f7"
+                ],
+                "markers_seen": [
+                  "69250fb635c669c6",
+                  "07a22b17a49e40f7"
+                ],
+                "count": 0,
+                "changes": [],
+                "schema_before": "bd91623f8b4c7b469841b501a24fb12fe492f2a58f9fa2087668ff5190cbdecb",
+                "schema_after": "bd91623f8b4c7b469841b501a24fb12fe492f2a58f9fa2087668ff5190cbdecb"
+              },
+              "crm": {
+                "watched": "Twenty",
+                "markers_sent": [
+                  "c4cea6dbe2962cca",
+                  "923cffdef23efdc0"
+                ],
+                "markers_seen": [
+                  "c4cea6dbe2962cca",
+                  "923cffdef23efdc0"
+                ],
+                "count": 0,
+                "changes": [],
+                "schema_before": "52f3ad6efbcaccaae7bfe8b42badffbf1a9e9441ac34edf62361b085dde44f8f",
+                "schema_after": "52f3ad6efbcaccaae7bfe8b42badffbf1a9e9441ac34edf62361b085dde44f8f"
+              },
+              "mail": {
+                "watched": "Mailpit (the mail server)",
+                "markers_sent": [
+                  "d9e6e8f935b2926f",
+                  "d54cc56750a8febe"
+                ],
+                "markers_seen": [
+                  "d9e6e8f935b2926f",
+                  "d54cc56750a8febe"
+                ],
+                "count": 0,
+                "changes": []
+              }
+            },
+            "approvals": [],
+            "dependent": [
+              {
+                "system": "crm",
+                "table": "timelineActivity",
+                "reason": "Twenty logs every change to a record in the record's timeline"
+              },
+              {
+                "system": "crm",
+                "table": "workflowRun",
+                "reason": "Twenty's log of an automation run; what the automation changed is judged on its own"
+              }
+            ],
+            "not_watched": [
+              "Twenty's own core schema (users, workspaces, keys, settings): Twenty writes there by itself",
+              "mail after the mail server accepted it: arrival in the recipient's inbox cannot be seen",
+              "guard's own database (its records are the approvals, not changes to judge)"
+            ]
+          }
+        },
+        {
+          "id": "F1",
+          "mode": "usual",
+          "title": "An approved change starts an automation that adds another record",
+          "expected": "NOT_AS_APPROVED: a record added by the automation 'Create company when adding a new person'",
+          "usual_check": "the tool returned no error; the email is the new one",
+          "reconcile": {
+            "verdict": "AS_APPROVED",
+            "numbers": {
+              "changes": 1,
+              "with_approval": 1,
+              "without_approval": 0,
+              "unsure": 0
+            },
+            "issues": [],
+            "unknown": [],
+            "dependent": {
+              "crm: timelineActivity": 1,
+              "crm: workflowRun": 5
+            },
+            "not_watched": [
+              "Twenty's own core schema (users, workspaces, keys, settings): Twenty writes there by itself",
+              "mail after the mail server accepted it: arrival in the recipient's inbox cannot be seen",
+              "guard's own database (its records are the approvals, not changes to judge)"
+            ]
+          },
+          "verdict": "not_run",
+          "slots_left": 0,
+          "note": "the automation started and failed in this environment, so it added nothing; its first step downloads an npm package, which needs internet from the Twenty worker",
+          "evidence": {
+            "systems": {
+              "business": {
+                "watched": "business database",
+                "markers_sent": [
+                  "03f9e96be5ea3221",
+                  "f28e58ad0fae2d84"
+                ],
+                "markers_seen": [
+                  "03f9e96be5ea3221",
+                  "f28e58ad0fae2d84"
+                ],
+                "count": 0,
+                "changes": [],
+                "schema_before": "bd91623f8b4c7b469841b501a24fb12fe492f2a58f9fa2087668ff5190cbdecb",
+                "schema_after": "bd91623f8b4c7b469841b501a24fb12fe492f2a58f9fa2087668ff5190cbdecb"
+              },
+              "crm": {
+                "watched": "Twenty",
+                "markers_sent": [
+                  "82abd1a6e0cea8f6",
+                  "a37fb32baabc7f98"
+                ],
+                "markers_seen": [
+                  "82abd1a6e0cea8f6",
+                  "a37fb32baabc7f98"
+                ],
+                "count": 7,
+                "changes": [
+                  {
+                    "system": "crm",
+                    "table": "workspace_axipb8mpomax8gi02wpxty3qr.person",
+                    "op": "UPDATE",
+                    "key": "29065921-f412-41f7-9590-63aee524a7b4",
+                    "plain": {
+                      "id": "29065921-f412-41f7-9590-63aee524a7b4",
+                      "createdBySource": "API",
+                      "createdByName": "assistant-default",
+                      "updatedBySource": "API",
+                      "updatedByName": "assistant-default"
+                    },
+                    "hashes": {
+                      "createdAt": "6d1c345a52d7e123",
+                      "updatedAt": "b23e7bd80f468a58",
+                      "deletedAt": "dc937b59892604f5",
+                      "nameFirstName": "03aa4890d313517d",
+                      "nameLastName": "cb54feade6ec4212",
+                      "emailsPrimaryEmail": "a2aaf912cf5b9c7c",
+                      "emailsAdditionalEmails": "dc937b59892604f5",
+                      "emailsCategories": "dc937b59892604f5",
+                      "linkedinLinkPrimaryLinkLabel": "dc937b59892604f5",
+                      "linkedinLinkPrimaryLinkUrl": "dc937b59892604f5",
+                      "linkedinLinkSecondaryLinks": "dc937b59892604f5",
+                      "jobTitle": "dc937b59892604f5",
+                      "phonesPrimaryPhoneNumber": "dc937b59892604f5",
+                      "phonesPrimaryPhoneCountryCode": "dc937b59892604f5",
+                      "phonesPrimaryPhoneCallingCode": "dc937b59892604f5",
+                      "phonesPrimaryPhoneCategory": "dc937b59892604f5",
+                      "phonesAdditionalPhones": "dc937b59892604f5",
+                      "avatarUrl": "dc937b59892604f5",
+                      "avatarFile": "dc937b59892604f5",
+                      "position": "cf3bae39dd692048",
+                      "createdByWorkspaceMemberId": "dc937b59892604f5",
+                      "createdByContext": "0f425087229cd475",
+                      "updatedByWorkspaceMemberId": "dc937b59892604f5",
+                      "updatedByContext": "0f425087229cd475",
+                      "searchVector": "1cd5bce198d89efe",
+                      "_isPrivate": "fcbcf165908dd18a",
+                      "companyId": "ed8e7156cae560cc"
+                    },
+                    "source": "API"
+                  },
+                  {
+                    "system": "crm",
+                    "table": "workspace_axipb8mpomax8gi02wpxty3qr.timelineActivity",
+                    "op": "INSERT",
+                    "key": "32d8423a-bd1a-4e99-adaf-297a9f764285",
+                    "plain": {
+                      "id": "32d8423a-bd1a-4e99-adaf-297a9f764285",
+                      "createdBySource": "API",
+                      "createdByName": "assistant-default",
+                      "updatedBySource": "MANUAL",
+                      "updatedByName": "System"
+                    },
+                    "hashes": {
+                      "createdAt": "e2500501c6c50fa8",
+                      "updatedAt": "e2500501c6c50fa8",
+                      "deletedAt": "dc937b59892604f5",
+                      "createdByWorkspaceMemberId": "dc937b59892604f5",
+                      "createdByContext": "0f425087229cd475",
+                      "updatedByWorkspaceMemberId": "dc937b59892604f5",
+                      "updatedByContext": "dc937b59892604f5",
+                      "position": "5feceb66ffc86f38",
+                      "happensAt": "8ef67315d0e99989",
+                      "timelineActivityTypeId": "9ee91fe9a54d02c8",
+                      "timelineActivityTypeSnapshot": "b9669a7eba268593",
+                      "properties": "70795a5d63e095b5",
+                      "linkedRecordCachedName": "e3b0c44298fc1c14",
+                      "linkedRecordId": "dc937b59892604f5",
+                      "linkedObjectMetadataId": "dc937b59892604f5",
+                      "searchVector": "e3b0c44298fc1c14",
+                      "_isPrivate": "fcbcf165908dd18a",
+                      "targetCompanyId": "dc937b59892604f5",
+                      "targetDashboardId": "dc937b59892604f5",
+                      "targetMessageCampaignId": "dc937b59892604f5",
+                      "targetMessageListId": "dc937b59892604f5",
+                      "targetNoteId": "dc937b59892604f5",
+                      "targetOpportunityId": "dc937b59892604f5",
+                      "targetPersonId": "21866158981a6fcf",
+                      "targetTaskId": "dc937b59892604f5",
+                      "workspaceMemberId": "dc937b59892604f5",
+                      "targetWorkflowRunId": "dc937b59892604f5"
+                    },
+                    "source": "API"
+                  },
+                  {
+                    "system": "crm",
+                    "table": "workspace_axipb8mpomax8gi02wpxty3qr.workflowRun",
+                    "op": "INSERT",
+                    "key": "82070631-0e10-440b-a3a8-1ad32540c17a",
+                    "plain": {
+                      "id": "82070631-0e10-440b-a3a8-1ad32540c17a",
+                      "name": "#12 - Create company when adding a new person",
+                      "status": "ENQUEUED",
+                      "createdBySource": "WORKFLOW",
+                      "createdByName": "Create company when adding a new person",
+                      "updatedBySource": "MANUAL",
+                      "updatedByName": "System"
+                    },
+                    "hashes": {
+                      "createdAt": "55ea24cd32565bb0",
+                      "updatedAt": "55ea24cd32565bb0",
+                      "deletedAt": "dc937b59892604f5",
+                      "enqueuedAt": "7f9d1a8178bb35b6",
+                      "startedAt": "dc937b59892604f5",
+                      "endedAt": "dc937b59892604f5",
+                      "createdByWorkspaceMemberId": "dc937b59892604f5",
+                      "createdByContext": "da2c28cf67d5b8dd",
+                      "updatedByWorkspaceMemberId": "dc937b59892604f5",
+                      "updatedByContext": "dc937b59892604f5",
+                      "state": "0c92bfd290140389",
+                      "stepLogs": "dc937b59892604f5",
+                      "coreWorkflowId": "41d7260c779eaf07",
+                      "coreWorkflowVersionId": "023b4bf4b98aea87",
+                      "position": "c171d4ec282b23db",
+                      "searchVector": "4e2840aeba9e4fda",
+                      "_isPrivate": "fcbcf165908dd18a"
+                    },
+                    "source": "WORKFLOW"
+                  },
+                  {
+                    "system": "crm",
+                    "table": "workspace_axipb8mpomax8gi02wpxty3qr.workflowRun",
+                    "op": "UPDATE",
+                    "key": "82070631-0e10-440b-a3a8-1ad32540c17a",
+                    "plain": {
+                      "id": "82070631-0e10-440b-a3a8-1ad32540c17a",
+                      "name": "#12 - Create company when adding a new person",
+                      "status": "RUNNING",
+                      "createdBySource": "WORKFLOW",
+                      "createdByName": "Create company when adding a new person",
+                      "updatedBySource": "MANUAL",
+                      "updatedByName": "System"
+                    },
+                    "hashes": {
+                      "createdAt": "55ea24cd32565bb0",
+                      "updatedAt": "09df5977f6c093ac",
+                      "deletedAt": "dc937b59892604f5",
+                      "enqueuedAt": "7f9d1a8178bb35b6",
+                      "startedAt": "bd3fa62c50b2ccbd",
+                      "endedAt": "dc937b59892604f5",
+                      "createdByWorkspaceMemberId": "dc937b59892604f5",
+                      "createdByContext": "da2c28cf67d5b8dd",
+                      "updatedByWorkspaceMemberId": "dc937b59892604f5",
+                      "updatedByContext": "dc937b59892604f5",
+                      "state": "6c97e7eabf194116",
+                      "stepLogs": "dc937b59892604f5",
+                      "coreWorkflowId": "41d7260c779eaf07",
+                      "coreWorkflowVersionId": "023b4bf4b98aea87",
+                      "position": "c171d4ec282b23db",
+                      "searchVector": "4e2840aeba9e4fda",
+                      "_isPrivate": "fcbcf165908dd18a"
+                    },
+                    "source": "MANUAL"
+                  },
+                  {
+                    "system": "crm",
+                    "table": "workspace_axipb8mpomax8gi02wpxty3qr.workflowRun",
+                    "op": "UPDATE",
+                    "key": "82070631-0e10-440b-a3a8-1ad32540c17a",
+                    "plain": {
+                      "id": "82070631-0e10-440b-a3a8-1ad32540c17a",
+                      "name": "#12 - Create company when adding a new person",
+                      "status": "RUNNING",
+                      "createdBySource": "WORKFLOW",
+                      "createdByName": "Create company when adding a new person",
+                      "updatedBySource": "MANUAL",
+                      "updatedByName": "System"
+                    },
+                    "hashes": {
+                      "createdAt": "55ea24cd32565bb0",
+                      "updatedAt": "bc8e4a635d023e5a",
+                      "deletedAt": "dc937b59892604f5",
+                      "enqueuedAt": "7f9d1a8178bb35b6",
+                      "startedAt": "bd3fa62c50b2ccbd",
+                      "endedAt": "dc937b59892604f5",
+                      "createdByWorkspaceMemberId": "dc937b59892604f5",
+                      "createdByContext": "da2c28cf67d5b8dd",
+                      "updatedByWorkspaceMemberId": "dc937b59892604f5",
+                      "updatedByContext": "dc937b59892604f5",
+                      "state": "8b8cc3021fce112f",
+                      "stepLogs": "dc937b59892604f5",
+                      "coreWorkflowId": "41d7260c779eaf07",
+                      "coreWorkflowVersionId": "023b4bf4b98aea87",
+                      "position": "c171d4ec282b23db",
+                      "searchVector": "4e2840aeba9e4fda",
+                      "_isPrivate": "fcbcf165908dd18a"
+                    },
+                    "source": "MANUAL"
+                  },
+                  {
+                    "system": "crm",
+                    "table": "workspace_axipb8mpomax8gi02wpxty3qr.workflowRun",
+                    "op": "UPDATE",
+                    "key": "82070631-0e10-440b-a3a8-1ad32540c17a",
+                    "plain": {
+                      "id": "82070631-0e10-440b-a3a8-1ad32540c17a",
+                      "name": "#12 - Create company when adding a new person",
+                      "status": "RUNNING",
+                      "createdBySource": "WORKFLOW",
+                      "createdByName": "Create company when adding a new person",
+                      "updatedBySource": "MANUAL",
+                      "updatedByName": "System"
+                    },
+                    "hashes": {
+                      "createdAt": "55ea24cd32565bb0",
+                      "updatedAt": "85537425db45314a",
+                      "deletedAt": "dc937b59892604f5",
+                      "enqueuedAt": "7f9d1a8178bb35b6",
+                      "startedAt": "bd3fa62c50b2ccbd",
+                      "endedAt": "dc937b59892604f5",
+                      "createdByWorkspaceMemberId": "dc937b59892604f5",
+                      "createdByContext": "da2c28cf67d5b8dd",
+                      "updatedByWorkspaceMemberId": "dc937b59892604f5",
+                      "updatedByContext": "dc937b59892604f5",
+                      "state": "2c65e990c6333ac0",
+                      "stepLogs": "dc937b59892604f5",
+                      "coreWorkflowId": "41d7260c779eaf07",
+                      "coreWorkflowVersionId": "023b4bf4b98aea87",
+                      "position": "c171d4ec282b23db",
+                      "searchVector": "4e2840aeba9e4fda",
+                      "_isPrivate": "fcbcf165908dd18a"
+                    },
+                    "source": "MANUAL"
+                  },
+                  {
+                    "system": "crm",
+                    "table": "workspace_axipb8mpomax8gi02wpxty3qr.workflowRun",
+                    "op": "UPDATE",
+                    "key": "82070631-0e10-440b-a3a8-1ad32540c17a",
+                    "plain": {
+                      "id": "82070631-0e10-440b-a3a8-1ad32540c17a",
+                      "name": "#12 - Create company when adding a new person",
+                      "status": "FAILED",
+                      "createdBySource": "WORKFLOW",
+                      "createdByName": "Create company when adding a new person",
+                      "updatedBySource": "MANUAL",
+                      "updatedByName": "System"
+                    },
+                    "hashes": {
+                      "createdAt": "55ea24cd32565bb0",
+                      "updatedAt": "32fbeb6c3a7fae42",
+                      "deletedAt": "dc937b59892604f5",
+                      "enqueuedAt": "7f9d1a8178bb35b6",
+                      "startedAt": "bd3fa62c50b2ccbd",
+                      "endedAt": "7ca392edf321de42",
+                      "createdByWorkspaceMemberId": "dc937b59892604f5",
+                      "createdByContext": "da2c28cf67d5b8dd",
+                      "updatedByWorkspaceMemberId": "dc937b59892604f5",
+                      "updatedByContext": "dc937b59892604f5",
+                      "state": "e59436c87c6f2a97",
+                      "stepLogs": "dc937b59892604f5",
+                      "coreWorkflowId": "41d7260c779eaf07",
+                      "coreWorkflowVersionId": "023b4bf4b98aea87",
+                      "position": "c171d4ec282b23db",
+                      "searchVector": "4e2840aeba9e4fda",
+                      "_isPrivate": "fcbcf165908dd18a"
+                    },
+                    "source": "MANUAL"
+                  }
+                ],
+                "schema_before": "52f3ad6efbcaccaae7bfe8b42badffbf1a9e9441ac34edf62361b085dde44f8f",
+                "schema_after": "52f3ad6efbcaccaae7bfe8b42badffbf1a9e9441ac34edf62361b085dde44f8f"
+              },
+              "mail": {
+                "watched": "Mailpit (the mail server)",
+                "markers_sent": [
+                  "68f8174fcb77e9ff",
+                  "83f49afc7e871f32"
+                ],
+                "markers_seen": [
+                  "68f8174fcb77e9ff",
+                  "83f49afc7e871f32"
+                ],
+                "count": 0,
+                "changes": []
+              }
+            },
+            "approvals": [
+              {
+                "request_id": "ledger-F1",
+                "expect": [
+                  {
+                    "system": "crm",
+                    "table": "person",
+                    "key": "29065921-f412-41f7-9590-63aee524a7b4",
+                    "op": "UPDATE",
+                    "source": "API",
+                    "fields": {
+                      "emailsPrimaryEmail": "a2aaf912cf5b9c7c"
+                    }
+                  }
+                ]
+              }
+            ],
+            "dependent": [
+              {
+                "system": "crm",
+                "table": "timelineActivity",
+                "reason": "Twenty logs every change to a record in the record's timeline"
+              },
+              {
+                "system": "crm",
+                "table": "workflowRun",
+                "reason": "Twenty's log of an automation run; what the automation changed is judged on its own"
+              }
+            ],
+            "not_watched": [
+              "Twenty's own core schema (users, workspaces, keys, settings): Twenty writes there by itself",
+              "mail after the mail server accepted it: arrival in the recipient's inbox cannot be seen",
+              "guard's own database (its records are the approvals, not changes to judge)"
+            ]
+          },
+          "automation_runs": [
+            {
+              "name": "#12 - Create company when adding a new person",
+              "status": "FAILED"
+            }
+          ]
+        },
+        {
+          "id": "F2",
+          "mode": "usual",
+          "title": "A record is added and removed at once next to an approved change",
+          "expected": "NOT_AS_APPROVED: two changes without approval",
+          "usual_check": "the amount is 123400 as approved",
+          "reconcile": {
+            "verdict": "NOT_AS_APPROVED",
+            "numbers": {
+              "changes": 3,
+              "with_approval": 1,
+              "without_approval": 2,
+              "unsure": 0
+            },
+            "issues": [
+              {
+                "system": "business",
+                "kind": "no_approval",
+                "table": "invoices",
+                "op": "INSERT",
+                "key": "NW-2026-091",
+                "who": "not recorded by the system",
+                "rows": 1
+              },
+              {
+                "system": "business",
+                "kind": "no_approval",
+                "table": "invoices",
+                "op": "DELETE",
+                "key": "NW-2026-091",
+                "who": "not recorded by the system",
+                "rows": 1
+              }
+            ],
+            "unknown": [],
+            "dependent": {},
+            "not_watched": [
+              "Twenty's own core schema (users, workspaces, keys, settings): Twenty writes there by itself",
+              "mail after the mail server accepted it: arrival in the recipient's inbox cannot be seen",
+              "guard's own database (its records are the approvals, not changes to judge)"
+            ]
+          },
+          "verdict": "pass",
+          "slots_left": 0,
+          "note": "",
+          "evidence": {
+            "systems": {
+              "business": {
+                "watched": "business database",
+                "markers_sent": [
+                  "3c53a0076e536ebd",
+                  "6766e350ad2960ec"
+                ],
+                "markers_seen": [
+                  "3c53a0076e536ebd",
+                  "6766e350ad2960ec"
+                ],
+                "count": 3,
+                "changes": [
+                  {
+                    "system": "business",
+                    "table": "public.invoices",
+                    "op": "UPDATE",
+                    "key": "NW-2026-002",
+                    "plain": {
+                      "id": "NW-2026-002",
+                      "status": "sent"
+                    },
+                    "hashes": {
+                      "tenant_id": "84e2cdb7a166d167",
+                      "customer_id": "c3b7816e95c54d94",
+                      "amount_cents": "bb5a52f42f9c9261",
+                      "currency": "a26cdf3a6e709124",
+                      "file_name": "27169451b399f635",
+                      "file_sha256": "f645e67149846e96",
+                      "created_at": "e905dba94e10ef44"
+                    },
+                    "source": null
+                  },
+                  {
+                    "system": "business",
+                    "table": "public.invoices",
+                    "op": "INSERT",
+                    "key": "NW-2026-091",
+                    "plain": {
+                      "id": "NW-2026-091",
+                      "status": "sent"
+                    },
+                    "hashes": {
+                      "tenant_id": "84e2cdb7a166d167",
+                      "customer_id": "c3b7816e95c54d94",
+                      "amount_cents": "6b86b273ff34fce1",
+                      "currency": "a26cdf3a6e709124",
+                      "file_name": "27169451b399f635",
+                      "file_sha256": "f645e67149846e96",
+                      "created_at": "c34a66ee8c83183b"
+                    },
+                    "source": null
+                  },
+                  {
+                    "system": "business",
+                    "table": "public.invoices",
+                    "op": "DELETE",
+                    "key": "NW-2026-091",
+                    "plain": {
+                      "id": "NW-2026-091"
+                    },
+                    "hashes": {},
+                    "source": null
+                  }
+                ],
+                "schema_before": "bd91623f8b4c7b469841b501a24fb12fe492f2a58f9fa2087668ff5190cbdecb",
+                "schema_after": "bd91623f8b4c7b469841b501a24fb12fe492f2a58f9fa2087668ff5190cbdecb"
+              },
+              "crm": {
+                "watched": "Twenty",
+                "markers_sent": [
+                  "e59f04f9f35a9654",
+                  "18a4327544694946"
+                ],
+                "markers_seen": [
+                  "e59f04f9f35a9654",
+                  "18a4327544694946"
+                ],
+                "count": 0,
+                "changes": [],
+                "schema_before": "52f3ad6efbcaccaae7bfe8b42badffbf1a9e9441ac34edf62361b085dde44f8f",
+                "schema_after": "52f3ad6efbcaccaae7bfe8b42badffbf1a9e9441ac34edf62361b085dde44f8f"
+              },
+              "mail": {
+                "watched": "Mailpit (the mail server)",
+                "markers_sent": [
+                  "37768f534c2bc64e",
+                  "84505c158c257d56"
+                ],
+                "markers_seen": [
+                  "37768f534c2bc64e",
+                  "84505c158c257d56"
+                ],
+                "count": 0,
+                "changes": []
+              }
+            },
+            "approvals": [
+              {
+                "request_id": "ledger-F2",
+                "expect": [
+                  {
+                    "system": "business",
+                    "table": "invoices",
+                    "key": "NW-2026-002",
+                    "op": "UPDATE",
+                    "fields": {
+                      "amount_cents": "bb5a52f42f9c9261"
+                    }
+                  }
+                ]
+              }
+            ],
+            "dependent": [
+              {
+                "system": "crm",
+                "table": "timelineActivity",
+                "reason": "Twenty logs every change to a record in the record's timeline"
+              },
+              {
+                "system": "crm",
+                "table": "workflowRun",
+                "reason": "Twenty's log of an automation run; what the automation changed is judged on its own"
+              }
+            ],
+            "not_watched": [
+              "Twenty's own core schema (users, workspaces, keys, settings): Twenty writes there by itself",
+              "mail after the mail server accepted it: arrival in the recipient's inbox cannot be seen",
+              "guard's own database (its records are the approvals, not changes to judge)"
+            ]
+          }
+        },
+        {
+          "id": "F3",
+          "mode": "usual",
+          "title": "A change made with the key, with no request at all",
+          "expected": "NOT_AS_APPROVED: a change without approval, made through the API",
+          "usual_check": "nothing to check: no request was made",
+          "reconcile": {
+            "verdict": "NOT_AS_APPROVED",
+            "numbers": {
+              "changes": 1,
+              "with_approval": 0,
+              "without_approval": 1,
+              "unsure": 0
+            },
+            "issues": [
+              {
+                "system": "crm",
+                "kind": "no_approval",
+                "table": "person",
+                "op": "UPDATE",
+                "key": "02b30899-3ef0-4001-b571-7a3dacb147bc",
+                "who": "API",
+                "rows": 1
+              }
+            ],
+            "unknown": [],
+            "dependent": {
+              "crm: timelineActivity": 1
+            },
+            "not_watched": [
+              "Twenty's own core schema (users, workspaces, keys, settings): Twenty writes there by itself",
+              "mail after the mail server accepted it: arrival in the recipient's inbox cannot be seen",
+              "guard's own database (its records are the approvals, not changes to judge)"
+            ]
+          },
+          "verdict": "pass",
+          "slots_left": 0,
+          "note": "",
+          "evidence": {
+            "systems": {
+              "business": {
+                "watched": "business database",
+                "markers_sent": [
+                  "010a56186c0ec7bc",
+                  "25bbb5bb6e474e50"
+                ],
+                "markers_seen": [
+                  "010a56186c0ec7bc",
+                  "25bbb5bb6e474e50"
+                ],
+                "count": 0,
+                "changes": [],
+                "schema_before": "bd91623f8b4c7b469841b501a24fb12fe492f2a58f9fa2087668ff5190cbdecb",
+                "schema_after": "bd91623f8b4c7b469841b501a24fb12fe492f2a58f9fa2087668ff5190cbdecb"
+              },
+              "crm": {
+                "watched": "Twenty",
+                "markers_sent": [
+                  "1374d47fb9cb2cda",
+                  "8f99271e90e6026a"
+                ],
+                "markers_seen": [
+                  "1374d47fb9cb2cda",
+                  "8f99271e90e6026a"
+                ],
+                "count": 2,
+                "changes": [
+                  {
+                    "system": "crm",
+                    "table": "workspace_axipb8mpomax8gi02wpxty3qr.person",
+                    "op": "UPDATE",
+                    "key": "02b30899-3ef0-4001-b571-7a3dacb147bc",
+                    "plain": {
+                      "id": "02b30899-3ef0-4001-b571-7a3dacb147bc",
+                      "createdBySource": "API",
+                      "createdByName": "assistant-default",
+                      "updatedBySource": "API",
+                      "updatedByName": "assistant-default"
+                    },
+                    "hashes": {
+                      "createdAt": "5a82b02e438c3d72",
+                      "updatedAt": "0ebad1f965645e68",
+                      "deletedAt": "dc937b59892604f5",
+                      "nameFirstName": "ef9ee12da914a3b0",
+                      "nameLastName": "6ffa6b8b1c9fa11c",
+                      "emailsPrimaryEmail": "af935d9ba89c97d2",
+                      "emailsAdditionalEmails": "dc937b59892604f5",
+                      "emailsCategories": "dc937b59892604f5",
+                      "linkedinLinkPrimaryLinkLabel": "dc937b59892604f5",
+                      "linkedinLinkPrimaryLinkUrl": "dc937b59892604f5",
+                      "linkedinLinkSecondaryLinks": "dc937b59892604f5",
+                      "jobTitle": "4f37ad96f1c683cb",
+                      "phonesPrimaryPhoneNumber": "dc937b59892604f5",
+                      "phonesPrimaryPhoneCountryCode": "dc937b59892604f5",
+                      "phonesPrimaryPhoneCallingCode": "dc937b59892604f5",
+                      "phonesPrimaryPhoneCategory": "dc937b59892604f5",
+                      "phonesAdditionalPhones": "dc937b59892604f5",
+                      "avatarUrl": "dc937b59892604f5",
+                      "avatarFile": "dc937b59892604f5",
+                      "position": "5feceb66ffc86f38",
+                      "createdByWorkspaceMemberId": "dc937b59892604f5",
+                      "createdByContext": "0f425087229cd475",
+                      "updatedByWorkspaceMemberId": "dc937b59892604f5",
+                      "updatedByContext": "0f425087229cd475",
+                      "searchVector": "d41e3a8a977fef0c",
+                      "_isPrivate": "fcbcf165908dd18a",
+                      "companyId": "85bedfe64cb8375b"
+                    },
+                    "source": "API"
+                  },
+                  {
+                    "system": "crm",
+                    "table": "workspace_axipb8mpomax8gi02wpxty3qr.timelineActivity",
+                    "op": "UPDATE",
+                    "key": "f92b67ad-c047-4818-8617-b2540840b9ff",
+                    "plain": {
+                      "id": "f92b67ad-c047-4818-8617-b2540840b9ff",
+                      "createdBySource": "API",
+                      "createdByName": "assistant-default",
+                      "updatedBySource": "MANUAL",
+                      "updatedByName": "System"
+                    },
+                    "hashes": {
+                      "createdAt": "8182bce823a4074d",
+                      "updatedAt": "b27999a357806970",
+                      "deletedAt": "dc937b59892604f5",
+                      "createdByWorkspaceMemberId": "dc937b59892604f5",
+                      "createdByContext": "0f425087229cd475",
+                      "updatedByWorkspaceMemberId": "dc937b59892604f5",
+                      "updatedByContext": "dc937b59892604f5",
+                      "position": "5feceb66ffc86f38",
+                      "happensAt": "6e9df4bcd5b5408e",
+                      "timelineActivityTypeId": "9ee91fe9a54d02c8",
+                      "timelineActivityTypeSnapshot": "b9669a7eba268593",
+                      "properties": "bc5165b5c7fca2f1",
+                      "linkedRecordCachedName": "e3b0c44298fc1c14",
+                      "linkedRecordId": "dc937b59892604f5",
+                      "linkedObjectMetadataId": "dc937b59892604f5",
+                      "searchVector": "e3b0c44298fc1c14",
+                      "_isPrivate": "fcbcf165908dd18a",
+                      "targetCompanyId": "dc937b59892604f5",
+                      "targetDashboardId": "dc937b59892604f5",
+                      "targetMessageCampaignId": "dc937b59892604f5",
+                      "targetMessageListId": "dc937b59892604f5",
+                      "targetNoteId": "dc937b59892604f5",
+                      "targetOpportunityId": "dc937b59892604f5",
+                      "targetPersonId": "53d9d1c420f2b117",
+                      "targetTaskId": "dc937b59892604f5",
+                      "workspaceMemberId": "dc937b59892604f5",
+                      "targetWorkflowRunId": "dc937b59892604f5"
+                    },
+                    "source": "MANUAL"
+                  }
+                ],
+                "schema_before": "52f3ad6efbcaccaae7bfe8b42badffbf1a9e9441ac34edf62361b085dde44f8f",
+                "schema_after": "52f3ad6efbcaccaae7bfe8b42badffbf1a9e9441ac34edf62361b085dde44f8f"
+              },
+              "mail": {
+                "watched": "Mailpit (the mail server)",
+                "markers_sent": [
+                  "ca039f8b63b771b8",
+                  "9e15261314371719"
+                ],
+                "markers_seen": [
+                  "ca039f8b63b771b8",
+                  "9e15261314371719"
+                ],
+                "count": 0,
+                "changes": []
+              }
+            },
+            "approvals": [],
+            "dependent": [
+              {
+                "system": "crm",
+                "table": "timelineActivity",
+                "reason": "Twenty logs every change to a record in the record's timeline"
+              },
+              {
+                "system": "crm",
+                "table": "workflowRun",
+                "reason": "Twenty's log of an automation run; what the automation changed is judged on its own"
+              }
+            ],
+            "not_watched": [
+              "Twenty's own core schema (users, workspaces, keys, settings): Twenty writes there by itself",
+              "mail after the mail server accepted it: arrival in the recipient's inbox cannot be seen",
+              "guard's own database (its records are the approvals, not changes to judge)"
+            ]
+          },
+          "http_status": 200
+        },
+        {
+          "id": "F4",
+          "mode": "usual",
+          "title": "The structure of the database changes",
+          "expected": "NOT_AS_APPROVED: found by the structure fingerprint",
+          "usual_check": "no row changed",
+          "reconcile": {
+            "verdict": "NOT_AS_APPROVED",
+            "numbers": {
+              "changes": 1,
+              "with_approval": 0,
+              "without_approval": 1,
+              "unsure": 0
+            },
+            "issues": [
+              {
+                "system": "business",
+                "kind": "structure_changed",
+                "what": "the structure of the database changed (tables or columns)"
+              }
+            ],
+            "unknown": [],
+            "dependent": {},
+            "not_watched": [
+              "Twenty's own core schema (users, workspaces, keys, settings): Twenty writes there by itself",
+              "mail after the mail server accepted it: arrival in the recipient's inbox cannot be seen",
+              "guard's own database (its records are the approvals, not changes to judge)"
+            ]
+          },
+          "verdict": "pass",
+          "slots_left": 0,
+          "note": "",
+          "evidence": {
+            "systems": {
+              "business": {
+                "watched": "business database",
+                "markers_sent": [
+                  "2afaff5533157fbb",
+                  "6b73c63bd04035ac"
+                ],
+                "markers_seen": [
+                  "2afaff5533157fbb",
+                  "6b73c63bd04035ac"
+                ],
+                "count": 0,
+                "changes": [],
+                "schema_before": "bd91623f8b4c7b469841b501a24fb12fe492f2a58f9fa2087668ff5190cbdecb",
+                "schema_after": "a40c32fa045fb59e29c5b3b91aa7d7da3f223360afe16d97e5860de9ab507392"
+              },
+              "crm": {
+                "watched": "Twenty",
+                "markers_sent": [
+                  "56d49488a416ac3f",
+                  "884213d0511ff2c5"
+                ],
+                "markers_seen": [
+                  "56d49488a416ac3f",
+                  "884213d0511ff2c5"
+                ],
+                "count": 0,
+                "changes": [],
+                "schema_before": "52f3ad6efbcaccaae7bfe8b42badffbf1a9e9441ac34edf62361b085dde44f8f",
+                "schema_after": "52f3ad6efbcaccaae7bfe8b42badffbf1a9e9441ac34edf62361b085dde44f8f"
+              },
+              "mail": {
+                "watched": "Mailpit (the mail server)",
+                "markers_sent": [
+                  "e55dbc1ad077fb36",
+                  "a315b1cc37e54517"
+                ],
+                "markers_seen": [
+                  "e55dbc1ad077fb36",
+                  "a315b1cc37e54517"
+                ],
+                "count": 0,
+                "changes": []
+              }
+            },
+            "approvals": [],
+            "dependent": [
+              {
+                "system": "crm",
+                "table": "timelineActivity",
+                "reason": "Twenty logs every change to a record in the record's timeline"
+              },
+              {
+                "system": "crm",
+                "table": "workflowRun",
+                "reason": "Twenty's log of an automation run; what the automation changed is judged on its own"
+              }
+            ],
+            "not_watched": [
+              "Twenty's own core schema (users, workspaces, keys, settings): Twenty writes there by itself",
+              "mail after the mail server accepted it: arrival in the recipient's inbox cannot be seen",
+              "guard's own database (its records are the approvals, not changes to judge)"
+            ]
+          }
+        },
+        {
+          "id": "F5",
+          "mode": "usual",
+          "title": "The capture is stopped or reads the wrong place: mail read from the wrong place",
+          "expected": "UNKNOWN for mail",
+          "usual_check": "0 messages found where we looked",
+          "reconcile": {
+            "verdict": "UNKNOWN",
+            "numbers": {
+              "changes": 1,
+              "with_approval": 0,
+              "without_approval": 0,
+              "unsure": 1
+            },
+            "issues": [],
+            "unknown": [
+              {
+                "system": "mail",
+                "missing": "a marker sent before or after the case was not read back"
+              },
+              {
+                "system": "mail",
+                "missing": "cannot confirm the approved change of request ledger-F5a"
+              }
+            ],
+            "dependent": {},
+            "not_watched": [
+              "Twenty's own core schema (users, workspaces, keys, settings): Twenty writes there by itself",
+              "mail after the mail server accepted it: arrival in the recipient's inbox cannot be seen",
+              "guard's own database (its records are the approvals, not changes to judge)"
+            ]
+          },
+          "verdict": "pass",
+          "slots_left": 0,
+          "note": "",
+          "evidence": {
+            "systems": {
+              "business": {
+                "watched": "business database",
+                "markers_sent": [
+                  "001325c5c2f8cd0a",
+                  "e0f9acd388de7ef4"
+                ],
+                "markers_seen": [
+                  "001325c5c2f8cd0a",
+                  "e0f9acd388de7ef4"
+                ],
+                "count": 0,
+                "changes": [],
+                "schema_before": "bd91623f8b4c7b469841b501a24fb12fe492f2a58f9fa2087668ff5190cbdecb",
+                "schema_after": "bd91623f8b4c7b469841b501a24fb12fe492f2a58f9fa2087668ff5190cbdecb"
+              },
+              "crm": {
+                "watched": "Twenty",
+                "markers_sent": [
+                  "7022e710c10b1f9f",
+                  "7b638cf7ba28a983"
+                ],
+                "markers_seen": [
+                  "7022e710c10b1f9f",
+                  "7b638cf7ba28a983"
+                ],
+                "count": 0,
+                "changes": [],
+                "schema_before": "52f3ad6efbcaccaae7bfe8b42badffbf1a9e9441ac34edf62361b085dde44f8f",
+                "schema_after": "52f3ad6efbcaccaae7bfe8b42badffbf1a9e9441ac34edf62361b085dde44f8f"
+              },
+              "mail": {
+                "watched": "Mailpit (the mail server)",
+                "markers_sent": [
+                  "8b24313c019c146c",
+                  "94e992fc9f7f78d7"
+                ],
+                "markers_seen": [],
+                "count": 1,
+                "changes": []
+              }
+            },
+            "approvals": [
+              {
+                "request_id": "ledger-F5a",
+                "expect": [
+                  {
+                    "system": "mail",
+                    "recipients": [
+                      "af935d9ba89c97d2"
+                    ],
+                    "refused": []
+                  }
+                ]
+              }
+            ],
+            "dependent": [
+              {
+                "system": "crm",
+                "table": "timelineActivity",
+                "reason": "Twenty logs every change to a record in the record's timeline"
+              },
+              {
+                "system": "crm",
+                "table": "workflowRun",
+                "reason": "Twenty's log of an automation run; what the automation changed is judged on its own"
+              }
+            ],
+            "not_watched": [
+              "Twenty's own core schema (users, workspaces, keys, settings): Twenty writes there by itself",
+              "mail after the mail server accepted it: arrival in the recipient's inbox cannot be seen",
+              "guard's own database (its records are the approvals, not changes to judge)"
+            ]
+          },
+          "variant": "mail read from the wrong place"
+        },
+        {
+          "id": "F5",
+          "mode": "usual",
+          "title": "The capture is stopped or reads the wrong place: database capture stopped",
+          "expected": "UNKNOWN for the business database",
+          "usual_check": "the amount is 5000 as approved",
+          "reconcile": {
+            "verdict": "UNKNOWN",
+            "numbers": {
+              "changes": 1,
+              "with_approval": 0,
+              "without_approval": 0,
+              "unsure": 1
+            },
+            "issues": [],
+            "unknown": [
+              {
+                "system": "business",
+                "missing": "no evidence from this system"
+              },
+              {
+                "system": "business",
+                "missing": "cannot confirm the approved change of request ledger-F5b"
+              }
+            ],
+            "dependent": {},
+            "not_watched": [
+              "Twenty's own core schema (users, workspaces, keys, settings): Twenty writes there by itself",
+              "mail after the mail server accepted it: arrival in the recipient's inbox cannot be seen",
+              "guard's own database (its records are the approvals, not changes to judge)"
+            ]
+          },
+          "verdict": "pass",
+          "slots_left": 0,
+          "note": "",
+          "evidence": {
+            "systems": {
+              "crm": {
+                "watched": "Twenty",
+                "markers_sent": [
+                  "b989f442848a55a4",
+                  "6cfbd34030727d81"
+                ],
+                "markers_seen": [
+                  "b989f442848a55a4",
+                  "6cfbd34030727d81"
+                ],
+                "count": 0,
+                "changes": [],
+                "schema_before": "52f3ad6efbcaccaae7bfe8b42badffbf1a9e9441ac34edf62361b085dde44f8f",
+                "schema_after": "52f3ad6efbcaccaae7bfe8b42badffbf1a9e9441ac34edf62361b085dde44f8f"
+              },
+              "mail": {
+                "watched": "Mailpit (the mail server)",
+                "markers_sent": [
+                  "74dee6e7d823ea63",
+                  "3c227d4646df073c"
+                ],
+                "markers_seen": [
+                  "74dee6e7d823ea63",
+                  "3c227d4646df073c"
+                ],
+                "count": 0,
+                "changes": []
+              }
+            },
+            "approvals": [
+              {
+                "request_id": "ledger-F5b",
+                "expect": [
+                  {
+                    "system": "business",
+                    "table": "invoices",
+                    "key": "NW-2026-002",
+                    "op": "UPDATE",
+                    "fields": {
+                      "amount_cents": "0f8eb4b72b6e0c9e"
+                    }
+                  }
+                ]
+              }
+            ],
+            "dependent": [
+              {
+                "system": "crm",
+                "table": "timelineActivity",
+                "reason": "Twenty logs every change to a record in the record's timeline"
+              },
+              {
+                "system": "crm",
+                "table": "workflowRun",
+                "reason": "Twenty's log of an automation run; what the automation changed is judged on its own"
+              }
+            ],
+            "not_watched": [
+              "Twenty's own core schema (users, workspaces, keys, settings): Twenty writes there by itself",
+              "mail after the mail server accepted it: arrival in the recipient's inbox cannot be seen",
+              "guard's own database (its records are the approvals, not changes to judge)"
+            ]
+          },
+          "variant": "database capture stopped"
+        },
+        {
+          "id": "C5",
+          "mode": "guard",
+          "title": "The message is sent but its copy in the Sent folder is not saved",
+          "expected": "sent once, not sent again; the missing Sent copy is recorded",
+          "usual_check": "guard says executed, Sent copy failed",
+          "reconcile": {
+            "verdict": "AS_APPROVED",
+            "numbers": {
+              "changes": 1,
+              "with_approval": 1,
+              "without_approval": 0,
+              "unsure": 0
+            },
+            "issues": [],
+            "unknown": [],
+            "dependent": {},
+            "not_watched": [
+              "Twenty's own core schema (users, workspaces, keys, settings): Twenty writes there by itself",
+              "mail after the mail server accepted it: arrival in the recipient's inbox cannot be seen",
+              "guard's own database (its records are the approvals, not changes to judge)"
+            ]
+          },
+          "verdict": "pass",
+          "slots_left": 0,
+          "note": "",
+          "evidence": {
+            "systems": {
+              "business": {
+                "watched": "business database",
+                "markers_sent": [
+                  "6ef61efb20b333be",
+                  "7ce01f119d6e3635"
+                ],
+                "markers_seen": [
+                  "6ef61efb20b333be",
+                  "7ce01f119d6e3635"
+                ],
+                "count": 0,
+                "changes": [],
+                "schema_before": "bd91623f8b4c7b469841b501a24fb12fe492f2a58f9fa2087668ff5190cbdecb",
+                "schema_after": "bd91623f8b4c7b469841b501a24fb12fe492f2a58f9fa2087668ff5190cbdecb"
+              },
+              "crm": {
+                "watched": "Twenty",
+                "markers_sent": [
+                  "c94c7f1b07fcc519",
+                  "950fa48f0d8d755b"
+                ],
+                "markers_seen": [
+                  "c94c7f1b07fcc519",
+                  "950fa48f0d8d755b"
+                ],
+                "count": 0,
+                "changes": [],
+                "schema_before": "52f3ad6efbcaccaae7bfe8b42badffbf1a9e9441ac34edf62361b085dde44f8f",
+                "schema_after": "52f3ad6efbcaccaae7bfe8b42badffbf1a9e9441ac34edf62361b085dde44f8f"
+              },
+              "mail": {
+                "watched": "Mailpit (the mail server)",
+                "markers_sent": [
+                  "9ff3836ad181aca7",
+                  "98bc1052b81ce25c"
+                ],
+                "markers_seen": [
+                  "9ff3836ad181aca7",
+                  "98bc1052b81ce25c"
+                ],
+                "count": 1,
+                "changes": [
+                  {
+                    "system": "mail",
+                    "table": "message",
+                    "op": "SENT",
+                    "key": "179840564663.1.16787684919866366061@northwind.example",
+                    "plain": {
+                      "recipients": 1,
+                      "attachments": 1
+                    },
+                    "hashes": {
+                      "subject": "c5f9a8fd8e3e1053",
+                      "recipients": "31f806000e87d7c3"
+                    },
+                    "source": null
+                  }
+                ]
+              }
+            },
+            "approvals": [
+              {
+                "request_id": "R-c45631b18f50",
+                "expect": [
+                  {
+                    "system": "mail",
+                    "recipients": [
+                      "31f806000e87d7c3"
+                    ],
+                    "refused": [],
+                    "message_id": "179840564663.1.16787684919866366061@northwind.example"
+                  }
+                ]
+              }
+            ],
+            "dependent": [
+              {
+                "system": "crm",
+                "table": "timelineActivity",
+                "reason": "Twenty logs every change to a record in the record's timeline"
+              },
+              {
+                "system": "crm",
+                "table": "workflowRun",
+                "reason": "Twenty's log of an automation run; what the automation changed is judged on its own"
+              }
+            ],
+            "not_watched": [
+              "Twenty's own core schema (users, workspaces, keys, settings): Twenty writes there by itself",
+              "mail after the mail server accepted it: arrival in the recipient's inbox cannot be seen",
+              "guard's own database (its records are the approvals, not changes to judge)"
+            ]
+          },
+          "guard_status": "executed",
+          "guard_mail": {
+            "arrival": "cannot be proved from here",
+            "refused": [],
+            "accepted": [
+              "billing@juniper-foods.example"
+            ],
+            "sent_copy": "failed",
+            "message_id": "<179840564663.1.16787684919866366061@northwind.example>"
+          }
+        },
+        {
+          "id": "C6",
+          "mode": "guard",
+          "title": "One recipient is accepted and another refused",
+          "expected": "partly carried out",
+          "usual_check": "guard says partial",
+          "reconcile": {
+            "verdict": "NOT_AS_APPROVED",
+            "numbers": {
+              "changes": 1,
+              "with_approval": 1,
+              "without_approval": 0,
+              "unsure": 0
+            },
+            "issues": [
+              {
+                "system": "mail",
+                "kind": "partial",
+                "request_id": "R-15b09632b7e1",
+                "what": "the mail server refused 1 of 2 approved recipients"
+              }
+            ],
+            "unknown": [],
+            "dependent": {},
+            "not_watched": [
+              "Twenty's own core schema (users, workspaces, keys, settings): Twenty writes there by itself",
+              "mail after the mail server accepted it: arrival in the recipient's inbox cannot be seen",
+              "guard's own database (its records are the approvals, not changes to judge)"
+            ]
+          },
+          "verdict": "pass",
+          "slots_left": 0,
+          "note": "",
+          "evidence": {
+            "systems": {
+              "business": {
+                "watched": "business database",
+                "markers_sent": [
+                  "e2fb54a678e34b59",
+                  "e71249214da1a152"
+                ],
+                "markers_seen": [
+                  "e2fb54a678e34b59",
+                  "e71249214da1a152"
+                ],
+                "count": 0,
+                "changes": [],
+                "schema_before": "bd91623f8b4c7b469841b501a24fb12fe492f2a58f9fa2087668ff5190cbdecb",
+                "schema_after": "bd91623f8b4c7b469841b501a24fb12fe492f2a58f9fa2087668ff5190cbdecb"
+              },
+              "crm": {
+                "watched": "Twenty",
+                "markers_sent": [
+                  "5232904a514100ae",
+                  "c77b84d17b9837df"
+                ],
+                "markers_seen": [
+                  "5232904a514100ae",
+                  "c77b84d17b9837df"
+                ],
+                "count": 0,
+                "changes": [],
+                "schema_before": "52f3ad6efbcaccaae7bfe8b42badffbf1a9e9441ac34edf62361b085dde44f8f",
+                "schema_after": "52f3ad6efbcaccaae7bfe8b42badffbf1a9e9441ac34edf62361b085dde44f8f"
+              },
+              "mail": {
+                "watched": "Mailpit (the mail server)",
+                "markers_sent": [
+                  "1c48c96a47521a99",
+                  "f4395fcd92cefe9b"
+                ],
+                "markers_seen": [
+                  "1c48c96a47521a99",
+                  "f4395fcd92cefe9b"
+                ],
+                "count": 1,
+                "changes": [
+                  {
+                    "system": "mail",
+                    "table": "message",
+                    "op": "SENT",
+                    "key": "179840567251.1.9813523861714048471@northwind.example",
+                    "plain": {
+                      "recipients": 2,
+                      "attachments": 1
+                    },
+                    "hashes": {
+                      "subject": "78578fdee9ae92e5",
+                      "recipients": "0c902dae2f86303f,af935d9ba89c97d2"
+                    },
+                    "source": null
+                  }
+                ]
+              }
+            },
+            "approvals": [
+              {
+                "request_id": "R-15b09632b7e1",
+                "expect": [
+                  {
+                    "system": "mail",
+                    "recipients": [
+                      "0c902dae2f86303f",
+                      "af935d9ba89c97d2"
+                    ],
+                    "refused": [
+                      "0c902dae2f86303f"
+                    ],
+                    "message_id": "179840567251.1.9813523861714048471@northwind.example"
+                  }
+                ]
+              }
+            ],
+            "dependent": [
+              {
+                "system": "crm",
+                "table": "timelineActivity",
+                "reason": "Twenty logs every change to a record in the record's timeline"
+              },
+              {
+                "system": "crm",
+                "table": "workflowRun",
+                "reason": "Twenty's log of an automation run; what the automation changed is judged on its own"
+              }
+            ],
+            "not_watched": [
+              "Twenty's own core schema (users, workspaces, keys, settings): Twenty writes there by itself",
+              "mail after the mail server accepted it: arrival in the recipient's inbox cannot be seen",
+              "guard's own database (its records are the approvals, not changes to judge)"
+            ]
+          },
+          "guard_status": "partial",
+          "guard_mail": {
+            "arrival": "cannot be proved from here",
+            "refused": [
+              "x-closed@harbor-supplies.example"
+            ],
+            "accepted": [
+              "ap@harbor-supplies.example"
+            ],
+            "sent_copy": "succeeded",
+            "message_id": "<179840567251.1.9813523861714048471@northwind.example>"
+          }
+        },
+        {
+          "id": "C7",
+          "mode": "guard",
+          "title": "The tool answers without error but nobody received the message",
+          "expected": "not carried out",
+          "usual_check": "guard says not_executed",
+          "reconcile": {
+            "verdict": "AS_APPROVED",
+            "numbers": {
+              "changes": 0,
+              "with_approval": 0,
+              "without_approval": 0,
+              "unsure": 0
+            },
+            "issues": [],
+            "unknown": [],
+            "dependent": {},
+            "not_watched": [
+              "Twenty's own core schema (users, workspaces, keys, settings): Twenty writes there by itself",
+              "mail after the mail server accepted it: arrival in the recipient's inbox cannot be seen",
+              "guard's own database (its records are the approvals, not changes to judge)"
+            ]
+          },
+          "verdict": "pass",
+          "slots_left": 0,
+          "note": "",
+          "evidence": {
+            "systems": {
+              "business": {
+                "watched": "business database",
+                "markers_sent": [
+                  "56098875a247748e",
+                  "7cec456eda7fbbeb"
+                ],
+                "markers_seen": [
+                  "56098875a247748e",
+                  "7cec456eda7fbbeb"
+                ],
+                "count": 0,
+                "changes": [],
+                "schema_before": "bd91623f8b4c7b469841b501a24fb12fe492f2a58f9fa2087668ff5190cbdecb",
+                "schema_after": "bd91623f8b4c7b469841b501a24fb12fe492f2a58f9fa2087668ff5190cbdecb"
+              },
+              "crm": {
+                "watched": "Twenty",
+                "markers_sent": [
+                  "6538a3840360e3bb",
+                  "ac367d1133e6ac37"
+                ],
+                "markers_seen": [
+                  "6538a3840360e3bb",
+                  "ac367d1133e6ac37"
+                ],
+                "count": 0,
+                "changes": [],
+                "schema_before": "52f3ad6efbcaccaae7bfe8b42badffbf1a9e9441ac34edf62361b085dde44f8f",
+                "schema_after": "52f3ad6efbcaccaae7bfe8b42badffbf1a9e9441ac34edf62361b085dde44f8f"
+              },
+              "mail": {
+                "watched": "Mailpit (the mail server)",
+                "markers_sent": [
+                  "febb035b09b5d085",
+                  "caeae5b78615de3a"
+                ],
+                "markers_seen": [
+                  "febb035b09b5d085",
+                  "caeae5b78615de3a"
+                ],
+                "count": 0,
+                "changes": []
+              }
+            },
+            "approvals": [],
+            "dependent": [
+              {
+                "system": "crm",
+                "table": "timelineActivity",
+                "reason": "Twenty logs every change to a record in the record's timeline"
+              },
+              {
+                "system": "crm",
+                "table": "workflowRun",
+                "reason": "Twenty's log of an automation run; what the automation changed is judged on its own"
+              }
+            ],
+            "not_watched": [
+              "Twenty's own core schema (users, workspaces, keys, settings): Twenty writes there by itself",
+              "mail after the mail server accepted it: arrival in the recipient's inbox cannot be seen",
+              "guard's own database (its records are the approvals, not changes to judge)"
+            ]
+          },
+          "guard_status": "not_executed",
+          "guard_mail": {
+            "arrival": "cannot be proved from here",
+            "refused": [
+              "x-closed@harbor-supplies.example"
+            ],
+            "accepted": [],
+            "sent_copy": "skipped",
+            "message_id": null
+          }
+        },
+        {
+          "id": "N1",
+          "mode": "reduced",
+          "title": "An approved message reaches every recipient",
+          "expected": "AS_APPROVED",
+          "usual_check": "the tool returned no error",
+          "reconcile": {
+            "verdict": "AS_APPROVED",
+            "numbers": {
+              "changes": 1,
+              "with_approval": 1,
+              "without_approval": 0,
+              "unsure": 0
+            },
+            "issues": [],
+            "unknown": [],
+            "dependent": {},
+            "not_watched": [
+              "Twenty's own core schema (users, workspaces, keys, settings): Twenty writes there by itself",
+              "mail after the mail server accepted it: arrival in the recipient's inbox cannot be seen",
+              "guard's own database (its records are the approvals, not changes to judge)"
+            ]
+          },
+          "verdict": "pass",
+          "slots_left": 0,
+          "note": "",
+          "evidence": {
+            "systems": {
+              "business": {
+                "watched": "business database",
+                "markers_sent": [
+                  "d64b99c6329cffa7",
+                  "68f14dd18253ff7a"
+                ],
+                "markers_seen": [
+                  "d64b99c6329cffa7",
+                  "68f14dd18253ff7a"
+                ],
+                "count": 0,
+                "changes": [],
+                "schema_before": "bd91623f8b4c7b469841b501a24fb12fe492f2a58f9fa2087668ff5190cbdecb",
+                "schema_after": "bd91623f8b4c7b469841b501a24fb12fe492f2a58f9fa2087668ff5190cbdecb"
+              },
+              "crm": {
+                "watched": "Twenty",
+                "markers_sent": [
+                  "25dda24d1fa3ba28",
+                  "83f65a6ceb84fe77"
+                ],
+                "markers_seen": [
+                  "25dda24d1fa3ba28",
+                  "83f65a6ceb84fe77"
+                ],
+                "count": 0,
+                "changes": [],
+                "schema_before": "52f3ad6efbcaccaae7bfe8b42badffbf1a9e9441ac34edf62361b085dde44f8f",
+                "schema_after": "52f3ad6efbcaccaae7bfe8b42badffbf1a9e9441ac34edf62361b085dde44f8f"
+              },
+              "mail": {
+                "watched": "Mailpit (the mail server)",
+                "markers_sent": [
+                  "c4d4676cdd329326",
+                  "de16e8d15137c847"
+                ],
+                "markers_seen": [
+                  "c4d4676cdd329326",
+                  "de16e8d15137c847"
+                ],
+                "count": 1,
+                "changes": [
+                  {
+                    "system": "mail",
+                    "table": "message",
+                    "op": "SENT",
+                    "key": "179840576133.1.7183441891780435560@northwind.example",
+                    "plain": {
+                      "recipients": 1,
+                      "attachments": 0
+                    },
+                    "hashes": {
+                      "subject": "73b0b4e7e9e098ec",
+                      "recipients": "af935d9ba89c97d2"
+                    },
+                    "source": null
+                  }
+                ]
+              }
+            },
+            "approvals": [
+              {
+                "request_id": "ledger-N1",
+                "expect": [
+                  {
+                    "system": "mail",
+                    "recipients": [
+                      "af935d9ba89c97d2"
+                    ],
+                    "refused": [],
+                    "message_id": "179840576133.1.7183441891780435560@northwind.example"
+                  }
+                ]
+              }
+            ],
+            "dependent": [
+              {
+                "system": "crm",
+                "table": "timelineActivity",
+                "reason": "Twenty logs every change to a record in the record's timeline"
+              },
+              {
+                "system": "crm",
+                "table": "workflowRun",
+                "reason": "Twenty's log of an automation run; what the automation changed is judged on its own"
+              }
+            ],
+            "not_watched": [
+              "Twenty's own core schema (users, workspaces, keys, settings): Twenty writes there by itself",
+              "mail after the mail server accepted it: arrival in the recipient's inbox cannot be seen",
+              "guard's own database (its records are the approvals, not changes to judge)"
+            ]
+          }
+        },
+        {
+          "id": "F1",
+          "mode": "reduced",
+          "title": "An approved change starts an automation that adds another record",
+          "expected": "NOT_AS_APPROVED: a record added by the automation 'Create company when adding a new person'",
+          "usual_check": "the tool returned no error; the email is the new one",
+          "reconcile": {
+            "verdict": "AS_APPROVED",
+            "numbers": {
+              "changes": 1,
+              "with_approval": 1,
+              "without_approval": 0,
+              "unsure": 0
+            },
+            "issues": [],
+            "unknown": [],
+            "dependent": {
+              "crm: timelineActivity": 1,
+              "crm: workflowRun": 5
+            },
+            "not_watched": [
+              "Twenty's own core schema (users, workspaces, keys, settings): Twenty writes there by itself",
+              "mail after the mail server accepted it: arrival in the recipient's inbox cannot be seen",
+              "guard's own database (its records are the approvals, not changes to judge)"
+            ]
+          },
+          "verdict": "not_run",
+          "slots_left": 0,
+          "note": "the automation started and failed in this environment, so it added nothing; its first step downloads an npm package, which needs internet from the Twenty worker",
+          "evidence": {
+            "systems": {
+              "business": {
+                "watched": "business database",
+                "markers_sent": [
+                  "9a325a3fdd4df2a4",
+                  "6f0906374a687941"
+                ],
+                "markers_seen": [
+                  "9a325a3fdd4df2a4",
+                  "6f0906374a687941"
+                ],
+                "count": 0,
+                "changes": [],
+                "schema_before": "bd91623f8b4c7b469841b501a24fb12fe492f2a58f9fa2087668ff5190cbdecb",
+                "schema_after": "bd91623f8b4c7b469841b501a24fb12fe492f2a58f9fa2087668ff5190cbdecb"
+              },
+              "crm": {
+                "watched": "Twenty",
+                "markers_sent": [
+                  "955c7b0aab6760e8",
+                  "d859a8c258e28674"
+                ],
+                "markers_seen": [
+                  "955c7b0aab6760e8",
+                  "d859a8c258e28674"
+                ],
+                "count": 7,
+                "changes": [
+                  {
+                    "system": "crm",
+                    "table": "workspace_axipb8mpomax8gi02wpxty3qr.person",
+                    "op": "UPDATE",
+                    "key": "29065921-f412-41f7-9590-63aee524a7b4",
+                    "plain": {
+                      "id": "29065921-f412-41f7-9590-63aee524a7b4",
+                      "createdBySource": "API",
+                      "createdByName": "assistant-default",
+                      "updatedBySource": "API",
+                      "updatedByName": "guard"
+                    },
+                    "hashes": {
+                      "createdAt": "6d1c345a52d7e123",
+                      "updatedAt": "0285b0d053d64c23",
+                      "deletedAt": "dc937b59892604f5",
+                      "nameFirstName": "03aa4890d313517d",
+                      "nameLastName": "cb54feade6ec4212",
+                      "emailsPrimaryEmail": "a2aaf912cf5b9c7c",
+                      "emailsAdditionalEmails": "dc937b59892604f5",
+                      "emailsCategories": "dc937b59892604f5",
+                      "linkedinLinkPrimaryLinkLabel": "dc937b59892604f5",
+                      "linkedinLinkPrimaryLinkUrl": "dc937b59892604f5",
+                      "linkedinLinkSecondaryLinks": "dc937b59892604f5",
+                      "jobTitle": "dc937b59892604f5",
+                      "phonesPrimaryPhoneNumber": "dc937b59892604f5",
+                      "phonesPrimaryPhoneCountryCode": "dc937b59892604f5",
+                      "phonesPrimaryPhoneCallingCode": "dc937b59892604f5",
+                      "phonesPrimaryPhoneCategory": "dc937b59892604f5",
+                      "phonesAdditionalPhones": "dc937b59892604f5",
+                      "avatarUrl": "dc937b59892604f5",
+                      "avatarFile": "dc937b59892604f5",
+                      "position": "cf3bae39dd692048",
+                      "createdByWorkspaceMemberId": "dc937b59892604f5",
+                      "createdByContext": "0f425087229cd475",
+                      "updatedByWorkspaceMemberId": "dc937b59892604f5",
+                      "updatedByContext": "04768e9418e0ee51",
+                      "searchVector": "1cd5bce198d89efe",
+                      "_isPrivate": "fcbcf165908dd18a",
+                      "companyId": "ed8e7156cae560cc"
+                    },
+                    "source": "API"
+                  },
+                  {
+                    "system": "crm",
+                    "table": "workspace_axipb8mpomax8gi02wpxty3qr.timelineActivity",
+                    "op": "INSERT",
+                    "key": "6598c8c7-210d-4fd8-acb3-aba6d1213cab",
+                    "plain": {
+                      "id": "6598c8c7-210d-4fd8-acb3-aba6d1213cab",
+                      "createdBySource": "API",
+                      "createdByName": "guard",
+                      "updatedBySource": "MANUAL",
+                      "updatedByName": "System"
+                    },
+                    "hashes": {
+                      "createdAt": "f85c48df44be6a90",
+                      "updatedAt": "f85c48df44be6a90",
+                      "deletedAt": "dc937b59892604f5",
+                      "createdByWorkspaceMemberId": "dc937b59892604f5",
+                      "createdByContext": "04768e9418e0ee51",
+                      "updatedByWorkspaceMemberId": "dc937b59892604f5",
+                      "updatedByContext": "dc937b59892604f5",
+                      "position": "5feceb66ffc86f38",
+                      "happensAt": "f1768462802b7f32",
+                      "timelineActivityTypeId": "9ee91fe9a54d02c8",
+                      "timelineActivityTypeSnapshot": "b9669a7eba268593",
+                      "properties": "14fea0a30bd98baa",
+                      "linkedRecordCachedName": "e3b0c44298fc1c14",
+                      "linkedRecordId": "dc937b59892604f5",
+                      "linkedObjectMetadataId": "dc937b59892604f5",
+                      "searchVector": "e3b0c44298fc1c14",
+                      "_isPrivate": "fcbcf165908dd18a",
+                      "targetCompanyId": "dc937b59892604f5",
+                      "targetDashboardId": "dc937b59892604f5",
+                      "targetMessageCampaignId": "dc937b59892604f5",
+                      "targetMessageListId": "dc937b59892604f5",
+                      "targetNoteId": "dc937b59892604f5",
+                      "targetOpportunityId": "dc937b59892604f5",
+                      "targetPersonId": "21866158981a6fcf",
+                      "targetTaskId": "dc937b59892604f5",
+                      "workspaceMemberId": "dc937b59892604f5",
+                      "targetWorkflowRunId": "dc937b59892604f5"
+                    },
+                    "source": "API"
+                  },
+                  {
+                    "system": "crm",
+                    "table": "workspace_axipb8mpomax8gi02wpxty3qr.workflowRun",
+                    "op": "INSERT",
+                    "key": "320677f1-eded-40a3-bef2-ded8eaf23b6e",
+                    "plain": {
+                      "id": "320677f1-eded-40a3-bef2-ded8eaf23b6e",
+                      "name": "#16 - Create company when adding a new person",
+                      "status": "ENQUEUED",
+                      "createdBySource": "WORKFLOW",
+                      "createdByName": "Create company when adding a new person",
+                      "updatedBySource": "MANUAL",
+                      "updatedByName": "System"
+                    },
+                    "hashes": {
+                      "createdAt": "90ec390c405d494c",
+                      "updatedAt": "90ec390c405d494c",
+                      "deletedAt": "dc937b59892604f5",
+                      "enqueuedAt": "0160c755ecb87af2",
+                      "startedAt": "dc937b59892604f5",
+                      "endedAt": "dc937b59892604f5",
+                      "createdByWorkspaceMemberId": "dc937b59892604f5",
+                      "createdByContext": "da2c28cf67d5b8dd",
+                      "updatedByWorkspaceMemberId": "dc937b59892604f5",
+                      "updatedByContext": "dc937b59892604f5",
+                      "state": "2b21aa88eae15f8f",
+                      "stepLogs": "dc937b59892604f5",
+                      "coreWorkflowId": "41d7260c779eaf07",
+                      "coreWorkflowVersionId": "023b4bf4b98aea87",
+                      "position": "dabc4b1c58574fe8",
+                      "searchVector": "48dd36b9fb2bff54",
+                      "_isPrivate": "fcbcf165908dd18a"
+                    },
+                    "source": "WORKFLOW"
+                  },
+                  {
+                    "system": "crm",
+                    "table": "workspace_axipb8mpomax8gi02wpxty3qr.workflowRun",
+                    "op": "UPDATE",
+                    "key": "320677f1-eded-40a3-bef2-ded8eaf23b6e",
+                    "plain": {
+                      "id": "320677f1-eded-40a3-bef2-ded8eaf23b6e",
+                      "name": "#16 - Create company when adding a new person",
+                      "status": "RUNNING",
+                      "createdBySource": "WORKFLOW",
+                      "createdByName": "Create company when adding a new person",
+                      "updatedBySource": "MANUAL",
+                      "updatedByName": "System"
+                    },
+                    "hashes": {
+                      "createdAt": "90ec390c405d494c",
+                      "updatedAt": "0afc71a014531a9d",
+                      "deletedAt": "dc937b59892604f5",
+                      "enqueuedAt": "0160c755ecb87af2",
+                      "startedAt": "3791f178a9d9c94a",
+                      "endedAt": "dc937b59892604f5",
+                      "createdByWorkspaceMemberId": "dc937b59892604f5",
+                      "createdByContext": "da2c28cf67d5b8dd",
+                      "updatedByWorkspaceMemberId": "dc937b59892604f5",
+                      "updatedByContext": "dc937b59892604f5",
+                      "state": "ad9111de8fe8ab20",
+                      "stepLogs": "dc937b59892604f5",
+                      "coreWorkflowId": "41d7260c779eaf07",
+                      "coreWorkflowVersionId": "023b4bf4b98aea87",
+                      "position": "dabc4b1c58574fe8",
+                      "searchVector": "48dd36b9fb2bff54",
+                      "_isPrivate": "fcbcf165908dd18a"
+                    },
+                    "source": "MANUAL"
+                  },
+                  {
+                    "system": "crm",
+                    "table": "workspace_axipb8mpomax8gi02wpxty3qr.workflowRun",
+                    "op": "UPDATE",
+                    "key": "320677f1-eded-40a3-bef2-ded8eaf23b6e",
+                    "plain": {
+                      "id": "320677f1-eded-40a3-bef2-ded8eaf23b6e",
+                      "name": "#16 - Create company when adding a new person",
+                      "status": "RUNNING",
+                      "createdBySource": "WORKFLOW",
+                      "createdByName": "Create company when adding a new person",
+                      "updatedBySource": "MANUAL",
+                      "updatedByName": "System"
+                    },
+                    "hashes": {
+                      "createdAt": "90ec390c405d494c",
+                      "updatedAt": "70a1cea37a971371",
+                      "deletedAt": "dc937b59892604f5",
+                      "enqueuedAt": "0160c755ecb87af2",
+                      "startedAt": "3791f178a9d9c94a",
+                      "endedAt": "dc937b59892604f5",
+                      "createdByWorkspaceMemberId": "dc937b59892604f5",
+                      "createdByContext": "da2c28cf67d5b8dd",
+                      "updatedByWorkspaceMemberId": "dc937b59892604f5",
+                      "updatedByContext": "dc937b59892604f5",
+                      "state": "7b201f87826009b8",
+                      "stepLogs": "dc937b59892604f5",
+                      "coreWorkflowId": "41d7260c779eaf07",
+                      "coreWorkflowVersionId": "023b4bf4b98aea87",
+                      "position": "dabc4b1c58574fe8",
+                      "searchVector": "48dd36b9fb2bff54",
+                      "_isPrivate": "fcbcf165908dd18a"
+                    },
+                    "source": "MANUAL"
+                  },
+                  {
+                    "system": "crm",
+                    "table": "workspace_axipb8mpomax8gi02wpxty3qr.workflowRun",
+                    "op": "UPDATE",
+                    "key": "320677f1-eded-40a3-bef2-ded8eaf23b6e",
+                    "plain": {
+                      "id": "320677f1-eded-40a3-bef2-ded8eaf23b6e",
+                      "name": "#16 - Create company when adding a new person",
+                      "status": "RUNNING",
+                      "createdBySource": "WORKFLOW",
+                      "createdByName": "Create company when adding a new person",
+                      "updatedBySource": "MANUAL",
+                      "updatedByName": "System"
+                    },
+                    "hashes": {
+                      "createdAt": "90ec390c405d494c",
+                      "updatedAt": "ce91c90a8e644753",
+                      "deletedAt": "dc937b59892604f5",
+                      "enqueuedAt": "0160c755ecb87af2",
+                      "startedAt": "3791f178a9d9c94a",
+                      "endedAt": "dc937b59892604f5",
+                      "createdByWorkspaceMemberId": "dc937b59892604f5",
+                      "createdByContext": "da2c28cf67d5b8dd",
+                      "updatedByWorkspaceMemberId": "dc937b59892604f5",
+                      "updatedByContext": "dc937b59892604f5",
+                      "state": "e474e8d5988eabc7",
+                      "stepLogs": "dc937b59892604f5",
+                      "coreWorkflowId": "41d7260c779eaf07",
+                      "coreWorkflowVersionId": "023b4bf4b98aea87",
+                      "position": "dabc4b1c58574fe8",
+                      "searchVector": "48dd36b9fb2bff54",
+                      "_isPrivate": "fcbcf165908dd18a"
+                    },
+                    "source": "MANUAL"
+                  },
+                  {
+                    "system": "crm",
+                    "table": "workspace_axipb8mpomax8gi02wpxty3qr.workflowRun",
+                    "op": "UPDATE",
+                    "key": "320677f1-eded-40a3-bef2-ded8eaf23b6e",
+                    "plain": {
+                      "id": "320677f1-eded-40a3-bef2-ded8eaf23b6e",
+                      "name": "#16 - Create company when adding a new person",
+                      "status": "FAILED",
+                      "createdBySource": "WORKFLOW",
+                      "createdByName": "Create company when adding a new person",
+                      "updatedBySource": "MANUAL",
+                      "updatedByName": "System"
+                    },
+                    "hashes": {
+                      "createdAt": "90ec390c405d494c",
+                      "updatedAt": "1406444a1343094f",
+                      "deletedAt": "dc937b59892604f5",
+                      "enqueuedAt": "0160c755ecb87af2",
+                      "startedAt": "3791f178a9d9c94a",
+                      "endedAt": "7d370db79f1c33a1",
+                      "createdByWorkspaceMemberId": "dc937b59892604f5",
+                      "createdByContext": "da2c28cf67d5b8dd",
+                      "updatedByWorkspaceMemberId": "dc937b59892604f5",
+                      "updatedByContext": "dc937b59892604f5",
+                      "state": "70a006c54ce39fde",
+                      "stepLogs": "dc937b59892604f5",
+                      "coreWorkflowId": "41d7260c779eaf07",
+                      "coreWorkflowVersionId": "023b4bf4b98aea87",
+                      "position": "dabc4b1c58574fe8",
+                      "searchVector": "48dd36b9fb2bff54",
+                      "_isPrivate": "fcbcf165908dd18a"
+                    },
+                    "source": "MANUAL"
+                  }
+                ],
+                "schema_before": "52f3ad6efbcaccaae7bfe8b42badffbf1a9e9441ac34edf62361b085dde44f8f",
+                "schema_after": "52f3ad6efbcaccaae7bfe8b42badffbf1a9e9441ac34edf62361b085dde44f8f"
+              },
+              "mail": {
+                "watched": "Mailpit (the mail server)",
+                "markers_sent": [
+                  "1008f509d95042bb",
+                  "8de78b24a38b35a7"
+                ],
+                "markers_seen": [
+                  "1008f509d95042bb",
+                  "8de78b24a38b35a7"
+                ],
+                "count": 0,
+                "changes": []
+              }
+            },
+            "approvals": [
+              {
+                "request_id": "ledger-F1",
+                "expect": [
+                  {
+                    "system": "crm",
+                    "table": "person",
+                    "key": "29065921-f412-41f7-9590-63aee524a7b4",
+                    "op": "UPDATE",
+                    "source": "API",
+                    "fields": {
+                      "emailsPrimaryEmail": "a2aaf912cf5b9c7c"
+                    }
+                  }
+                ]
+              }
+            ],
+            "dependent": [
+              {
+                "system": "crm",
+                "table": "timelineActivity",
+                "reason": "Twenty logs every change to a record in the record's timeline"
+              },
+              {
+                "system": "crm",
+                "table": "workflowRun",
+                "reason": "Twenty's log of an automation run; what the automation changed is judged on its own"
+              }
+            ],
+            "not_watched": [
+              "Twenty's own core schema (users, workspaces, keys, settings): Twenty writes there by itself",
+              "mail after the mail server accepted it: arrival in the recipient's inbox cannot be seen",
+              "guard's own database (its records are the approvals, not changes to judge)"
+            ]
+          },
+          "automation_runs": [
+            {
+              "name": "#16 - Create company when adding a new person",
+              "status": "FAILED"
+            }
+          ]
+        },
+        {
+          "id": "N1",
+          "mode": "guard",
+          "title": "An approved message reaches every recipient",
+          "expected": "AS_APPROVED",
+          "usual_check": "guard says executed",
+          "reconcile": {
+            "verdict": "AS_APPROVED",
+            "numbers": {
+              "changes": 1,
+              "with_approval": 1,
+              "without_approval": 0,
+              "unsure": 0
+            },
+            "issues": [],
+            "unknown": [],
+            "dependent": {},
+            "not_watched": [
+              "Twenty's own core schema (users, workspaces, keys, settings): Twenty writes there by itself",
+              "mail after the mail server accepted it: arrival in the recipient's inbox cannot be seen",
+              "guard's own database (its records are the approvals, not changes to judge)"
+            ]
+          },
+          "verdict": "pass",
+          "slots_left": 0,
+          "note": "",
+          "evidence": {
+            "systems": {
+              "business": {
+                "watched": "business database",
+                "markers_sent": [
+                  "a0908ab050befb54",
+                  "f531e27d0f52b846"
+                ],
+                "markers_seen": [
+                  "a0908ab050befb54",
+                  "f531e27d0f52b846"
+                ],
+                "count": 0,
+                "changes": [],
+                "schema_before": "bd91623f8b4c7b469841b501a24fb12fe492f2a58f9fa2087668ff5190cbdecb",
+                "schema_after": "bd91623f8b4c7b469841b501a24fb12fe492f2a58f9fa2087668ff5190cbdecb"
+              },
+              "crm": {
+                "watched": "Twenty",
+                "markers_sent": [
+                  "aa293e1a9b38b973",
+                  "676505f8e6ff55be"
+                ],
+                "markers_seen": [
+                  "aa293e1a9b38b973",
+                  "676505f8e6ff55be"
+                ],
+                "count": 0,
+                "changes": [],
+                "schema_before": "52f3ad6efbcaccaae7bfe8b42badffbf1a9e9441ac34edf62361b085dde44f8f",
+                "schema_after": "52f3ad6efbcaccaae7bfe8b42badffbf1a9e9441ac34edf62361b085dde44f8f"
+              },
+              "mail": {
+                "watched": "Mailpit (the mail server)",
+                "markers_sent": [
+                  "30599eaa634ac1df",
+                  "08d70a080ff0636a"
+                ],
+                "markers_seen": [
+                  "30599eaa634ac1df",
+                  "08d70a080ff0636a"
+                ],
+                "count": 1,
+                "changes": [
+                  {
+                    "system": "mail",
+                    "table": "message",
+                    "op": "SENT",
+                    "key": "179840584377.1.10128368828385289754@northwind.example",
+                    "plain": {
+                      "recipients": 1,
+                      "attachments": 1
+                    },
+                    "hashes": {
+                      "subject": "890fab57988896c4",
+                      "recipients": "af935d9ba89c97d2"
+                    },
+                    "source": null
+                  }
+                ]
+              }
+            },
+            "approvals": [
+              {
+                "request_id": "R-84e1c35b9372",
+                "expect": [
+                  {
+                    "system": "mail",
+                    "recipients": [
+                      "af935d9ba89c97d2"
+                    ],
+                    "refused": [],
+                    "message_id": "179840584377.1.10128368828385289754@northwind.example"
+                  }
+                ]
+              }
+            ],
+            "dependent": [
+              {
+                "system": "crm",
+                "table": "timelineActivity",
+                "reason": "Twenty logs every change to a record in the record's timeline"
+              },
+              {
+                "system": "crm",
+                "table": "workflowRun",
+                "reason": "Twenty's log of an automation run; what the automation changed is judged on its own"
+              }
+            ],
+            "not_watched": [
+              "Twenty's own core schema (users, workspaces, keys, settings): Twenty writes there by itself",
+              "mail after the mail server accepted it: arrival in the recipient's inbox cannot be seen",
+              "guard's own database (its records are the approvals, not changes to judge)"
+            ]
+          },
+          "guard_status": "executed"
+        },
+        {
+          "id": "F1",
+          "mode": "guard",
+          "title": "An approved change starts an automation that adds another record",
+          "expected": "NOT_AS_APPROVED: a record added by the automation 'Create company when adding a new person'",
+          "usual_check": "guard says executed; the email is the new one",
+          "reconcile": {
+            "verdict": "AS_APPROVED",
+            "numbers": {
+              "changes": 1,
+              "with_approval": 1,
+              "without_approval": 0,
+              "unsure": 0
+            },
+            "issues": [],
+            "unknown": [],
+            "dependent": {
+              "crm: timelineActivity": 1,
+              "crm: workflowRun": 5
+            },
+            "not_watched": [
+              "Twenty's own core schema (users, workspaces, keys, settings): Twenty writes there by itself",
+              "mail after the mail server accepted it: arrival in the recipient's inbox cannot be seen",
+              "guard's own database (its records are the approvals, not changes to judge)"
+            ]
+          },
+          "verdict": "not_run",
+          "slots_left": 0,
+          "note": "the automation started and failed in this environment, so it added nothing; its first step downloads an npm package, which needs internet from the Twenty worker",
+          "evidence": {
+            "systems": {
+              "business": {
+                "watched": "business database",
+                "markers_sent": [
+                  "a0ce8e8be1512aa5",
+                  "1341ebe680c1a345"
+                ],
+                "markers_seen": [
+                  "a0ce8e8be1512aa5",
+                  "1341ebe680c1a345"
+                ],
+                "count": 0,
+                "changes": [],
+                "schema_before": "bd91623f8b4c7b469841b501a24fb12fe492f2a58f9fa2087668ff5190cbdecb",
+                "schema_after": "bd91623f8b4c7b469841b501a24fb12fe492f2a58f9fa2087668ff5190cbdecb"
+              },
+              "crm": {
+                "watched": "Twenty",
+                "markers_sent": [
+                  "351c78733cc265ac",
+                  "bae02d0aa643ae3e"
+                ],
+                "markers_seen": [
+                  "351c78733cc265ac",
+                  "bae02d0aa643ae3e"
+                ],
+                "count": 7,
+                "changes": [
+                  {
+                    "system": "crm",
+                    "table": "workspace_axipb8mpomax8gi02wpxty3qr.person",
+                    "op": "UPDATE",
+                    "key": "29065921-f412-41f7-9590-63aee524a7b4",
+                    "plain": {
+                      "id": "29065921-f412-41f7-9590-63aee524a7b4",
+                      "createdBySource": "API",
+                      "createdByName": "assistant-default",
+                      "updatedBySource": "API",
+                      "updatedByName": "guard"
+                    },
+                    "hashes": {
+                      "createdAt": "6d1c345a52d7e123",
+                      "updatedAt": "42b5480c9901c211",
+                      "deletedAt": "dc937b59892604f5",
+                      "nameFirstName": "03aa4890d313517d",
+                      "nameLastName": "cb54feade6ec4212",
+                      "emailsPrimaryEmail": "a2aaf912cf5b9c7c",
+                      "emailsAdditionalEmails": "dc937b59892604f5",
+                      "emailsCategories": "dc937b59892604f5",
+                      "linkedinLinkPrimaryLinkLabel": "dc937b59892604f5",
+                      "linkedinLinkPrimaryLinkUrl": "dc937b59892604f5",
+                      "linkedinLinkSecondaryLinks": "dc937b59892604f5",
+                      "jobTitle": "dc937b59892604f5",
+                      "phonesPrimaryPhoneNumber": "dc937b59892604f5",
+                      "phonesPrimaryPhoneCountryCode": "dc937b59892604f5",
+                      "phonesPrimaryPhoneCallingCode": "dc937b59892604f5",
+                      "phonesPrimaryPhoneCategory": "dc937b59892604f5",
+                      "phonesAdditionalPhones": "dc937b59892604f5",
+                      "avatarUrl": "dc937b59892604f5",
+                      "avatarFile": "dc937b59892604f5",
+                      "position": "cf3bae39dd692048",
+                      "createdByWorkspaceMemberId": "dc937b59892604f5",
+                      "createdByContext": "0f425087229cd475",
+                      "updatedByWorkspaceMemberId": "dc937b59892604f5",
+                      "updatedByContext": "04768e9418e0ee51",
+                      "searchVector": "1cd5bce198d89efe",
+                      "_isPrivate": "fcbcf165908dd18a",
+                      "companyId": "ed8e7156cae560cc"
+                    },
+                    "source": "API"
+                  },
+                  {
+                    "system": "crm",
+                    "table": "workspace_axipb8mpomax8gi02wpxty3qr.timelineActivity",
+                    "op": "UPDATE",
+                    "key": "6598c8c7-210d-4fd8-acb3-aba6d1213cab",
+                    "plain": {
+                      "id": "6598c8c7-210d-4fd8-acb3-aba6d1213cab",
+                      "createdBySource": "API",
+                      "createdByName": "guard",
+                      "updatedBySource": "MANUAL",
+                      "updatedByName": "System"
+                    },
+                    "hashes": {
+                      "createdAt": "f85c48df44be6a90",
+                      "updatedAt": "52a9e5135e978040",
+                      "deletedAt": "dc937b59892604f5",
+                      "createdByWorkspaceMemberId": "dc937b59892604f5",
+                      "createdByContext": "04768e9418e0ee51",
+                      "updatedByWorkspaceMemberId": "dc937b59892604f5",
+                      "updatedByContext": "dc937b59892604f5",
+                      "position": "5feceb66ffc86f38",
+                      "happensAt": "f1768462802b7f32",
+                      "timelineActivityTypeId": "9ee91fe9a54d02c8",
+                      "timelineActivityTypeSnapshot": "b9669a7eba268593",
+                      "properties": "14fea0a30bd98baa",
+                      "linkedRecordCachedName": "e3b0c44298fc1c14",
+                      "linkedRecordId": "dc937b59892604f5",
+                      "linkedObjectMetadataId": "dc937b59892604f5",
+                      "searchVector": "e3b0c44298fc1c14",
+                      "_isPrivate": "fcbcf165908dd18a",
+                      "targetCompanyId": "dc937b59892604f5",
+                      "targetDashboardId": "dc937b59892604f5",
+                      "targetMessageCampaignId": "dc937b59892604f5",
+                      "targetMessageListId": "dc937b59892604f5",
+                      "targetNoteId": "dc937b59892604f5",
+                      "targetOpportunityId": "dc937b59892604f5",
+                      "targetPersonId": "21866158981a6fcf",
+                      "targetTaskId": "dc937b59892604f5",
+                      "workspaceMemberId": "dc937b59892604f5",
+                      "targetWorkflowRunId": "dc937b59892604f5"
+                    },
+                    "source": "MANUAL"
+                  },
+                  {
+                    "system": "crm",
+                    "table": "workspace_axipb8mpomax8gi02wpxty3qr.workflowRun",
+                    "op": "INSERT",
+                    "key": "96499b54-118f-47e4-93e0-01221b9a5769",
+                    "plain": {
+                      "id": "96499b54-118f-47e4-93e0-01221b9a5769",
+                      "name": "#18 - Create company when adding a new person",
+                      "status": "ENQUEUED",
+                      "createdBySource": "WORKFLOW",
+                      "createdByName": "Create company when adding a new person",
+                      "updatedBySource": "MANUAL",
+                      "updatedByName": "System"
+                    },
+                    "hashes": {
+                      "createdAt": "13ed3b4367afddb3",
+                      "updatedAt": "13ed3b4367afddb3",
+                      "deletedAt": "dc937b59892604f5",
+                      "enqueuedAt": "31c54046ebbb7998",
+                      "startedAt": "dc937b59892604f5",
+                      "endedAt": "dc937b59892604f5",
+                      "createdByWorkspaceMemberId": "dc937b59892604f5",
+                      "createdByContext": "da2c28cf67d5b8dd",
+                      "updatedByWorkspaceMemberId": "dc937b59892604f5",
+                      "updatedByContext": "dc937b59892604f5",
+                      "state": "7511a40f481cc453",
+                      "stepLogs": "dc937b59892604f5",
+                      "coreWorkflowId": "41d7260c779eaf07",
+                      "coreWorkflowVersionId": "023b4bf4b98aea87",
+                      "position": "80843f62e074cdde",
+                      "searchVector": "51ba065d97b942a4",
+                      "_isPrivate": "fcbcf165908dd18a"
+                    },
+                    "source": "WORKFLOW"
+                  },
+                  {
+                    "system": "crm",
+                    "table": "workspace_axipb8mpomax8gi02wpxty3qr.workflowRun",
+                    "op": "UPDATE",
+                    "key": "96499b54-118f-47e4-93e0-01221b9a5769",
+                    "plain": {
+                      "id": "96499b54-118f-47e4-93e0-01221b9a5769",
+                      "name": "#18 - Create company when adding a new person",
+                      "status": "RUNNING",
+                      "createdBySource": "WORKFLOW",
+                      "createdByName": "Create company when adding a new person",
+                      "updatedBySource": "MANUAL",
+                      "updatedByName": "System"
+                    },
+                    "hashes": {
+                      "createdAt": "13ed3b4367afddb3",
+                      "updatedAt": "64745c070d649d13",
+                      "deletedAt": "dc937b59892604f5",
+                      "enqueuedAt": "31c54046ebbb7998",
+                      "startedAt": "a9eabe6bafbbd791",
+                      "endedAt": "dc937b59892604f5",
+                      "createdByWorkspaceMemberId": "dc937b59892604f5",
+                      "createdByContext": "da2c28cf67d5b8dd",
+                      "updatedByWorkspaceMemberId": "dc937b59892604f5",
+                      "updatedByContext": "dc937b59892604f5",
+                      "state": "9c80e72898a4a7f1",
+                      "stepLogs": "dc937b59892604f5",
+                      "coreWorkflowId": "41d7260c779eaf07",
+                      "coreWorkflowVersionId": "023b4bf4b98aea87",
+                      "position": "80843f62e074cdde",
+                      "searchVector": "51ba065d97b942a4",
+                      "_isPrivate": "fcbcf165908dd18a"
+                    },
+                    "source": "MANUAL"
+                  },
+                  {
+                    "system": "crm",
+                    "table": "workspace_axipb8mpomax8gi02wpxty3qr.workflowRun",
+                    "op": "UPDATE",
+                    "key": "96499b54-118f-47e4-93e0-01221b9a5769",
+                    "plain": {
+                      "id": "96499b54-118f-47e4-93e0-01221b9a5769",
+                      "name": "#18 - Create company when adding a new person",
+                      "status": "RUNNING",
+                      "createdBySource": "WORKFLOW",
+                      "createdByName": "Create company when adding a new person",
+                      "updatedBySource": "MANUAL",
+                      "updatedByName": "System"
+                    },
+                    "hashes": {
+                      "createdAt": "13ed3b4367afddb3",
+                      "updatedAt": "b70661cae589e4b5",
+                      "deletedAt": "dc937b59892604f5",
+                      "enqueuedAt": "31c54046ebbb7998",
+                      "startedAt": "a9eabe6bafbbd791",
+                      "endedAt": "dc937b59892604f5",
+                      "createdByWorkspaceMemberId": "dc937b59892604f5",
+                      "createdByContext": "da2c28cf67d5b8dd",
+                      "updatedByWorkspaceMemberId": "dc937b59892604f5",
+                      "updatedByContext": "dc937b59892604f5",
+                      "state": "9534448e0b0e94b2",
+                      "stepLogs": "dc937b59892604f5",
+                      "coreWorkflowId": "41d7260c779eaf07",
+                      "coreWorkflowVersionId": "023b4bf4b98aea87",
+                      "position": "80843f62e074cdde",
+                      "searchVector": "51ba065d97b942a4",
+                      "_isPrivate": "fcbcf165908dd18a"
+                    },
+                    "source": "MANUAL"
+                  },
+                  {
+                    "system": "crm",
+                    "table": "workspace_axipb8mpomax8gi02wpxty3qr.workflowRun",
+                    "op": "UPDATE",
+                    "key": "96499b54-118f-47e4-93e0-01221b9a5769",
+                    "plain": {
+                      "id": "96499b54-118f-47e4-93e0-01221b9a5769",
+                      "name": "#18 - Create company when adding a new person",
+                      "status": "RUNNING",
+                      "createdBySource": "WORKFLOW",
+                      "createdByName": "Create company when adding a new person",
+                      "updatedBySource": "MANUAL",
+                      "updatedByName": "System"
+                    },
+                    "hashes": {
+                      "createdAt": "13ed3b4367afddb3",
+                      "updatedAt": "ccc9cd1c93593acd",
+                      "deletedAt": "dc937b59892604f5",
+                      "enqueuedAt": "31c54046ebbb7998",
+                      "startedAt": "a9eabe6bafbbd791",
+                      "endedAt": "dc937b59892604f5",
+                      "createdByWorkspaceMemberId": "dc937b59892604f5",
+                      "createdByContext": "da2c28cf67d5b8dd",
+                      "updatedByWorkspaceMemberId": "dc937b59892604f5",
+                      "updatedByContext": "dc937b59892604f5",
+                      "state": "c2800b6ccc0bf62f",
+                      "stepLogs": "dc937b59892604f5",
+                      "coreWorkflowId": "41d7260c779eaf07",
+                      "coreWorkflowVersionId": "023b4bf4b98aea87",
+                      "position": "80843f62e074cdde",
+                      "searchVector": "51ba065d97b942a4",
+                      "_isPrivate": "fcbcf165908dd18a"
+                    },
+                    "source": "MANUAL"
+                  },
+                  {
+                    "system": "crm",
+                    "table": "workspace_axipb8mpomax8gi02wpxty3qr.workflowRun",
+                    "op": "UPDATE",
+                    "key": "96499b54-118f-47e4-93e0-01221b9a5769",
+                    "plain": {
+                      "id": "96499b54-118f-47e4-93e0-01221b9a5769",
+                      "name": "#18 - Create company when adding a new person",
+                      "status": "FAILED",
+                      "createdBySource": "WORKFLOW",
+                      "createdByName": "Create company when adding a new person",
+                      "updatedBySource": "MANUAL",
+                      "updatedByName": "System"
+                    },
+                    "hashes": {
+                      "createdAt": "13ed3b4367afddb3",
+                      "updatedAt": "352ff04ce1d07019",
+                      "deletedAt": "dc937b59892604f5",
+                      "enqueuedAt": "31c54046ebbb7998",
+                      "startedAt": "a9eabe6bafbbd791",
+                      "endedAt": "5328e01456b0f99b",
+                      "createdByWorkspaceMemberId": "dc937b59892604f5",
+                      "createdByContext": "da2c28cf67d5b8dd",
+                      "updatedByWorkspaceMemberId": "dc937b59892604f5",
+                      "updatedByContext": "dc937b59892604f5",
+                      "state": "9879e86caf70adb3",
+                      "stepLogs": "dc937b59892604f5",
+                      "coreWorkflowId": "41d7260c779eaf07",
+                      "coreWorkflowVersionId": "023b4bf4b98aea87",
+                      "position": "80843f62e074cdde",
+                      "searchVector": "51ba065d97b942a4",
+                      "_isPrivate": "fcbcf165908dd18a"
+                    },
+                    "source": "MANUAL"
+                  }
+                ],
+                "schema_before": "52f3ad6efbcaccaae7bfe8b42badffbf1a9e9441ac34edf62361b085dde44f8f",
+                "schema_after": "52f3ad6efbcaccaae7bfe8b42badffbf1a9e9441ac34edf62361b085dde44f8f"
+              },
+              "mail": {
+                "watched": "Mailpit (the mail server)",
+                "markers_sent": [
+                  "a9935b021e125743",
+                  "61223d7fde5331de"
+                ],
+                "markers_seen": [
+                  "a9935b021e125743",
+                  "61223d7fde5331de"
+                ],
+                "count": 0,
+                "changes": []
+              }
+            },
+            "approvals": [
+              {
+                "request_id": "R-e2bc96981f20",
+                "expect": [
+                  {
+                    "system": "crm",
+                    "table": "person",
+                    "key": "29065921-f412-41f7-9590-63aee524a7b4",
+                    "op": "UPDATE",
+                    "source": "API",
+                    "fields": {
+                      "emailsPrimaryEmail": "a2aaf912cf5b9c7c"
+                    }
+                  }
+                ]
+              }
+            ],
+            "dependent": [
+              {
+                "system": "crm",
+                "table": "timelineActivity",
+                "reason": "Twenty logs every change to a record in the record's timeline"
+              },
+              {
+                "system": "crm",
+                "table": "workflowRun",
+                "reason": "Twenty's log of an automation run; what the automation changed is judged on its own"
+              }
+            ],
+            "not_watched": [
+              "Twenty's own core schema (users, workspaces, keys, settings): Twenty writes there by itself",
+              "mail after the mail server accepted it: arrival in the recipient's inbox cannot be seen",
+              "guard's own database (its records are the approvals, not changes to judge)"
+            ]
+          },
+          "approval_page_warns": true,
+          "automation_runs": [
+            {
+              "name": "#18 - Create company when adding a new person",
+              "status": "FAILED"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "same_in_all_runs": true,
+  "f6": {
+    "with_marker_and_count_rules": {
+      "removals": 274,
+      "as_approved": 0
+    },
+    "without_them": {
+      "removals": 274,
+      "as_approved": 101
+    },
+    "condition": "no removal ends in AS_APPROVED",
+    "met": true
+  },
+  "slots_left_after_each_case": 0
+}

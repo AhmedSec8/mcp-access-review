@@ -118,7 +118,7 @@ the reason, not as a pass.
 The count that the captured changes must match comes from PostgreSQL's own row
 counters (`pg_stat_user_tables`), not from the slot. Other sessions publish
 those within 10 seconds, so each case waits until they stop moving. This costs
-about 25 seconds a case and makes a run take about 10 minutes; a shorter wait
+about 25 seconds a case, and a run of all the reconcile cases took about 20 minutes; a shorter wait
 gave false `UNKNOWN` results when Twenty's worker wrote late.
 
 For mail, the count is Mailpit's total, less the two markers.

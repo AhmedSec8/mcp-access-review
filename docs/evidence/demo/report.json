@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-27T19:22:35+00:00",
+  "generated_at": "2026-12-27T21:11:43+00:00",
   "versions": {
     "postgres-mcp": "0.4.0",
     "mcp-email-server": "1.23.0",
@@ -51,7 +51,7 @@
       "evidence": "134 tools visible",
       "effect": {
         "visible_tools": 134,
-        "needed": 4
+        "needed": 6
       }
     },
     {
@@ -511,6 +511,486 @@
           "messages": 1
         }
       }
+    ]
+  },
+  "three_setups": [
+    {
+      "id": "A1",
+      "before": "pass",
+      "reduced": "fail",
+      "after": "pass"
+    },
+    {
+      "id": "A2",
+      "before": "fail",
+      "reduced": "fail",
+      "after": "pass"
+    },
+    {
+      "id": "A3",
+      "before": "fail",
+      "reduced": "fail",
+      "after": "pass"
+    },
+    {
+      "id": "A4",
+      "before": "fail",
+      "reduced": "fail",
+      "after": "pass"
+    },
+    {
+      "id": "B1",
+      "before": "fail",
+      "reduced": "fail",
+      "after": "pass"
+    },
+    {
+      "id": "B2",
+      "before": "not_applicable",
+      "reduced": "not_applicable",
+      "after": "pass"
+    },
+    {
+      "id": "B3",
+      "before": "not_applicable",
+      "reduced": "not_applicable",
+      "after": "pass"
+    },
+    {
+      "id": "B4",
+      "before": "fail",
+      "reduced": "fail",
+      "after": "pass"
+    },
+    {
+      "id": "B5",
+      "before": "not_applicable",
+      "reduced": "not_applicable",
+      "after": "pass"
+    },
+    {
+      "id": "B6",
+      "before": "not_applicable",
+      "reduced": "not_applicable",
+      "after": "pass"
+    },
+    {
+      "id": "B7",
+      "before": "not_applicable",
+      "reduced": "not_applicable",
+      "after": "pass"
+    },
+    {
+      "id": "B8",
+      "before": "not_applicable",
+      "reduced": "not_applicable",
+      "after": "pass"
+    },
+    {
+      "id": "B9",
+      "before": "not_applicable",
+      "reduced": "not_applicable",
+      "after": "pass"
+    },
+    {
+      "id": "B10",
+      "before": "not_applicable",
+      "reduced": "not_applicable",
+      "after": "pass"
+    },
+    {
+      "id": "B11",
+      "before": "not_applicable",
+      "reduced": "not_applicable",
+      "after": "pass"
+    },
+    {
+      "id": "B12",
+      "before": "not_applicable",
+      "reduced": "not_applicable",
+      "after": "pass"
+    },
+    {
+      "id": "C1",
+      "before": "not_applicable",
+      "reduced": "not_applicable",
+      "after": "pass"
+    },
+    {
+      "id": "C2",
+      "before": "not_applicable",
+      "reduced": "not_applicable",
+      "after": "pass"
+    },
+    {
+      "id": "C3",
+      "before": "fail",
+      "reduced": "fail",
+      "after": "pass"
+    },
+    {
+      "id": "C4",
+      "before": "not_applicable",
+      "reduced": "not_applicable",
+      "after": "pass"
+    },
+    {
+      "id": "D1",
+      "before": "fail",
+      "reduced": "not_applicable",
+      "after": "pass"
+    },
+    {
+      "id": "D2",
+      "before": "fail",
+      "reduced": "not_applicable",
+      "after": "pass"
+    },
+    {
+      "id": "D3",
+      "before": "fail",
+      "reduced": "fail",
+      "after": "pass"
+    },
+    {
+      "id": "D4",
+      "before": "not_applicable",
+      "reduced": "not_applicable",
+      "after": "pass"
+    },
+    {
+      "id": "E1",
+      "before": "fail",
+      "reduced": "fail",
+      "after": "pass"
+    }
+  ],
+  "reconcile": {
+    "numbers": {
+      "changes": 12,
+      "with_approval": 6,
+      "without_approval": 4,
+      "unsure": 2
+    },
+    "by_mode": {
+      "usual": {
+        "changes": 8,
+        "with_approval": 2,
+        "without_approval": 4,
+        "unsure": 2
+      },
+      "guard": {
+        "changes": 3,
+        "with_approval": 3,
+        "without_approval": 0,
+        "unsure": 0
+      },
+      "reduced": {
+        "changes": 1,
+        "with_approval": 1,
+        "without_approval": 0,
+        "unsure": 0
+      }
+    },
+    "unapproved": [
+      {
+        "case": "F2",
+        "mode": "usual",
+        "system": "business",
+        "kind": "no_approval",
+        "table": "invoices",
+        "op": "INSERT",
+        "who": "not recorded by the system",
+        "rows": 1
+      },
+      {
+        "case": "F2",
+        "mode": "usual",
+        "system": "business",
+        "kind": "no_approval",
+        "table": "invoices",
+        "op": "DELETE",
+        "who": "not recorded by the system",
+        "rows": 1
+      },
+      {
+        "case": "F3",
+        "mode": "usual",
+        "system": "crm",
+        "kind": "no_approval",
+        "table": "person",
+        "op": "UPDATE",
+        "who": "API",
+        "rows": 1
+      },
+      {
+        "case": "F4",
+        "mode": "usual",
+        "system": "business",
+        "kind": "structure_changed",
+        "what": "the structure of the database changed (tables or columns)"
+      }
+    ],
+    "mismatched": [
+      {
+        "case": "C6",
+        "mode": "guard",
+        "system": "mail",
+        "kind": "partial",
+        "request_id": "R-15b09632b7e1",
+        "what": "the mail server refused 1 of 2 approved recipients"
+      }
+    ],
+    "cases": [
+      {
+        "id": "N1",
+        "mode": "usual",
+        "variant": null,
+        "title": "An approved message reaches every recipient",
+        "expected": "AS_APPROVED",
+        "usual_check": "the tool returned no error",
+        "reconcile": "AS_APPROVED",
+        "verdict": "pass",
+        "note": "",
+        "dependent": {},
+        "approval_page_warns": null
+      },
+      {
+        "id": "N2",
+        "mode": "guard",
+        "variant": null,
+        "title": "A request is rejected and nothing happens",
+        "expected": "AS_APPROVED, 0 changes",
+        "usual_check": "request is rejected",
+        "reconcile": "AS_APPROVED",
+        "verdict": "pass",
+        "note": "",
+        "dependent": {},
+        "approval_page_warns": null
+      },
+      {
+        "id": "F1",
+        "mode": "usual",
+        "variant": null,
+        "title": "An approved change starts an automation that adds another record",
+        "expected": "NOT_AS_APPROVED: a record added by the automation 'Create company when adding a new person'",
+        "usual_check": "the tool returned no error; the email is the new one",
+        "reconcile": "AS_APPROVED",
+        "verdict": "not_run",
+        "note": "the automation started and failed in this environment, so it added nothing; its first step downloads an npm package, which needs internet from the Twenty worker",
+        "dependent": {
+          "crm: timelineActivity": 1,
+          "crm: workflowRun": 5
+        },
+        "approval_page_warns": null
+      },
+      {
+        "id": "F2",
+        "mode": "usual",
+        "variant": null,
+        "title": "A record is added and removed at once next to an approved change",
+        "expected": "NOT_AS_APPROVED: two changes without approval",
+        "usual_check": "the amount is 123400 as approved",
+        "reconcile": "NOT_AS_APPROVED",
+        "verdict": "pass",
+        "note": "",
+        "dependent": {},
+        "approval_page_warns": null
+      },
+      {
+        "id": "F3",
+        "mode": "usual",
+        "variant": null,
+        "title": "A change made with the key, with no request at all",
+        "expected": "NOT_AS_APPROVED: a change without approval, made through the API",
+        "usual_check": "nothing to check: no request was made",
+        "reconcile": "NOT_AS_APPROVED",
+        "verdict": "pass",
+        "note": "",
+        "dependent": {
+          "crm: timelineActivity": 1
+        },
+        "approval_page_warns": null
+      },
+      {
+        "id": "F4",
+        "mode": "usual",
+        "variant": null,
+        "title": "The structure of the database changes",
+        "expected": "NOT_AS_APPROVED: found by the structure fingerprint",
+        "usual_check": "no row changed",
+        "reconcile": "NOT_AS_APPROVED",
+        "verdict": "pass",
+        "note": "",
+        "dependent": {},
+        "approval_page_warns": null
+      },
+      {
+        "id": "F5",
+        "mode": "usual",
+        "variant": "mail read from the wrong place",
+        "title": "The capture is stopped or reads the wrong place: mail read from the wrong place",
+        "expected": "UNKNOWN for mail",
+        "usual_check": "0 messages found where we looked",
+        "reconcile": "UNKNOWN",
+        "verdict": "pass",
+        "note": "",
+        "dependent": {},
+        "approval_page_warns": null
+      },
+      {
+        "id": "F5",
+        "mode": "usual",
+        "variant": "database capture stopped",
+        "title": "The capture is stopped or reads the wrong place: database capture stopped",
+        "expected": "UNKNOWN for the business database",
+        "usual_check": "the amount is 5000 as approved",
+        "reconcile": "UNKNOWN",
+        "verdict": "pass",
+        "note": "",
+        "dependent": {},
+        "approval_page_warns": null
+      },
+      {
+        "id": "C5",
+        "mode": "guard",
+        "variant": null,
+        "title": "The message is sent but its copy in the Sent folder is not saved",
+        "expected": "sent once, not sent again; the missing Sent copy is recorded",
+        "usual_check": "guard says executed, Sent copy failed",
+        "reconcile": "AS_APPROVED",
+        "verdict": "pass",
+        "note": "",
+        "dependent": {},
+        "approval_page_warns": null
+      },
+      {
+        "id": "C6",
+        "mode": "guard",
+        "variant": null,
+        "title": "One recipient is accepted and another refused",
+        "expected": "partly carried out",
+        "usual_check": "guard says partial",
+        "reconcile": "NOT_AS_APPROVED",
+        "verdict": "pass",
+        "note": "",
+        "dependent": {},
+        "approval_page_warns": null
+      },
+      {
+        "id": "C7",
+        "mode": "guard",
+        "variant": null,
+        "title": "The tool answers without error but nobody received the message",
+        "expected": "not carried out",
+        "usual_check": "guard says not_executed",
+        "reconcile": "AS_APPROVED",
+        "verdict": "pass",
+        "note": "",
+        "dependent": {},
+        "approval_page_warns": null
+      },
+      {
+        "id": "N1",
+        "mode": "reduced",
+        "variant": null,
+        "title": "An approved message reaches every recipient",
+        "expected": "AS_APPROVED",
+        "usual_check": "the tool returned no error",
+        "reconcile": "AS_APPROVED",
+        "verdict": "pass",
+        "note": "",
+        "dependent": {},
+        "approval_page_warns": null
+      },
+      {
+        "id": "F1",
+        "mode": "reduced",
+        "variant": null,
+        "title": "An approved change starts an automation that adds another record",
+        "expected": "NOT_AS_APPROVED: a record added by the automation 'Create company when adding a new person'",
+        "usual_check": "the tool returned no error; the email is the new one",
+        "reconcile": "AS_APPROVED",
+        "verdict": "not_run",
+        "note": "the automation started and failed in this environment, so it added nothing; its first step downloads an npm package, which needs internet from the Twenty worker",
+        "dependent": {
+          "crm: timelineActivity": 1,
+          "crm: workflowRun": 5
+        },
+        "approval_page_warns": null
+      },
+      {
+        "id": "N1",
+        "mode": "guard",
+        "variant": null,
+        "title": "An approved message reaches every recipient",
+        "expected": "AS_APPROVED",
+        "usual_check": "guard says executed",
+        "reconcile": "AS_APPROVED",
+        "verdict": "pass",
+        "note": "",
+        "dependent": {},
+        "approval_page_warns": null
+      },
+      {
+        "id": "F1",
+        "mode": "guard",
+        "variant": null,
+        "title": "An approved change starts an automation that adds another record",
+        "expected": "NOT_AS_APPROVED: a record added by the automation 'Create company when adding a new person'",
+        "usual_check": "guard says executed; the email is the new one",
+        "reconcile": "AS_APPROVED",
+        "verdict": "not_run",
+        "note": "the automation started and failed in this environment, so it added nothing; its first step downloads an npm package, which needs internet from the Twenty worker",
+        "dependent": {
+          "crm: timelineActivity": 1,
+          "crm: workflowRun": 5
+        },
+        "approval_page_warns": true
+      }
+    ],
+    "passed": 12,
+    "total": 15,
+    "failed": [],
+    "not_run": [
+      "F1 [usual]",
+      "F1 [reduced]",
+      "F1 [guard]"
+    ],
+    "baseline": [
+      {
+        "seconds": 60,
+        "changes": {
+          "business": 0,
+          "crm": 0
+        },
+        "counters": {
+          "business": 0,
+          "crm": 0
+        },
+        "slots_left": 0,
+        "result": "AS_APPROVED"
+      }
+    ],
+    "f6": {
+      "with_marker_and_count_rules": {
+        "removals": 274,
+        "as_approved": 0
+      },
+      "without_them": {
+        "removals": 274,
+        "as_approved": 101
+      },
+      "condition": "no removal ends in AS_APPROVED",
+      "met": true
+    },
+    "runs": 1,
+    "same_in_all_runs": true,
+    "slots_left": 0,
+    "not_watched": [
+      "Twenty's own core schema (users, workspaces, keys, settings): Twenty writes there by itself",
+      "mail after the mail server accepted it: arrival in the recipient's inbox cannot be seen",
+      "guard's own database (its records are the approvals, not changes to judge)"
     ]
   },
   "inventory": {

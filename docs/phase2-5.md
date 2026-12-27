@@ -105,3 +105,12 @@ The `explain_query` behaviour in postgres-mcp 0.4.0 is a problem in that
 program, not in this project. Following the plan, it is not published: details
 are in `docs/private/postgres-mcp-explain-query.md` for Ahmed to decide on a
 private report to its maintainers.
+
+## The Action fails when a protection is removed (Phase 6)
+
+A branch removed the separation-of-duties check from `guard/core.py` and
+nothing else. GitHub Actions run 52166993854 failed: the demo printed
+"after: 24 of 25 cases pass" and exited with 1. The next commit on the branch
+put the check back, and run 52169513781 passed. Deleting the branch was refused
+from the build machine, so `ci-proof-broken` is still on GitHub; its last commit
+is the same code as commit 24098bc on main.
