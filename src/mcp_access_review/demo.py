@@ -120,6 +120,9 @@ def run_demo(out_dir: Path, lang: str, repeat: int, mutation: bool, keep_lab: bo
         print(f"  after cases that failed: {', '.join(rep['answer']['after_failures'])}")
     if mutation:
         print(f"  protections switched off and caught: {rep['mutation']['caught']} of {rep['mutation']['total']}")
+        for m in muts["mutations"]:
+            if not m["scan_caught_it"]:
+                print(f"  NOT caught: {m['protection']} (case {m['case']}): {m['evidence'][:120]}")
     print(f"  same result in all {repeat} runs: {'yes' if identical else 'NO'}")
     n = rc["numbers"]
     if rc["failed"]:
