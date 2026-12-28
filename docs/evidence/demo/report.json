@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-27T23:33:42+00:00",
+  "generated_at": "2026-12-28T04:58:07+00:00",
   "versions": {
     "postgres-mcp": "0.4.0",
     "mcp-email-server": "1.23.0",
@@ -682,32 +682,52 @@
   ],
   "reconcile": {
     "numbers": {
-      "changes": 19,
-      "with_approval": 10,
-      "without_approval": 7,
+      "changes": 37,
+      "with_approval": 14,
+      "without_approval": 21,
       "unsure": 2
     },
     "by_mode": {
       "usual": {
-        "changes": 15,
-        "with_approval": 6,
-        "without_approval": 7,
+        "changes": 27,
+        "with_approval": 8,
+        "without_approval": 17,
         "unsure": 2
       },
       "guard": {
-        "changes": 3,
-        "with_approval": 3,
-        "without_approval": 0,
+        "changes": 6,
+        "with_approval": 4,
+        "without_approval": 2,
         "unsure": 0
       },
       "reduced": {
-        "changes": 1,
-        "with_approval": 1,
-        "without_approval": 0,
+        "changes": 4,
+        "with_approval": 2,
+        "without_approval": 2,
         "unsure": 0
       }
     },
     "unapproved": [
+      {
+        "case": "F1",
+        "mode": "usual",
+        "system": "crm",
+        "kind": "no_approval",
+        "table": "company",
+        "op": "INSERT",
+        "who": "WORKFLOW",
+        "automation": "Create company when adding a new person"
+      },
+      {
+        "case": "F1",
+        "mode": "usual",
+        "system": "crm",
+        "kind": "no_approval",
+        "table": "person",
+        "op": "UPDATE",
+        "who": "WORKFLOW",
+        "automation": "Create company when adding a new person"
+      },
       {
         "case": "F2",
         "mode": "usual",
@@ -740,7 +760,10 @@
         "mode": "usual",
         "system": "business",
         "kind": "structure_changed",
-        "what": "the structure of the database changed (tables or columns)"
+        "what": "the structure of the database changed",
+        "parts": [
+          "added column public invoices.mar_note"
+        ]
       },
       {
         "case": "R1",
@@ -768,6 +791,127 @@
         "table": "person",
         "op": "UPDATE",
         "who": "API"
+      },
+      {
+        "case": "R4",
+        "mode": "usual",
+        "system": "crm",
+        "kind": "no_approval",
+        "table": "person",
+        "op": "UPDATE",
+        "who": "WORKFLOW",
+        "automation": "Create company when adding a new person"
+      },
+      {
+        "case": "R6",
+        "mode": "usual",
+        "system": "business",
+        "kind": "structure_changed",
+        "what": "the structure of the database changed",
+        "parts": [
+          "added column elsewhere copy.crm_id",
+          "added column elsewhere copy.email",
+          "added column elsewhere copy.id",
+          "added column elsewhere copy.name",
+          "added column elsewhere copy.tenant_id",
+          "added schema elsewhere",
+          "added table elsewhere copy",
+          "changed table public invoices"
+        ]
+      },
+      {
+        "case": "R6",
+        "mode": "usual",
+        "system": "business",
+        "kind": "no_approval",
+        "table": "copy",
+        "op": "INSERT",
+        "who": "not recorded by the system"
+      },
+      {
+        "case": "R6",
+        "mode": "usual",
+        "system": "business",
+        "kind": "no_approval",
+        "table": "copy",
+        "op": "INSERT",
+        "who": "not recorded by the system"
+      },
+      {
+        "case": "R6",
+        "mode": "usual",
+        "system": "business",
+        "kind": "no_approval",
+        "table": "copy",
+        "op": "INSERT",
+        "who": "not recorded by the system"
+      },
+      {
+        "case": "R6",
+        "mode": "usual",
+        "system": "business",
+        "kind": "no_approval",
+        "table": "copy",
+        "op": "INSERT",
+        "who": "not recorded by the system"
+      },
+      {
+        "case": "R6",
+        "mode": "usual",
+        "system": "business",
+        "kind": "no_approval",
+        "table": "copy",
+        "op": "INSERT",
+        "who": "not recorded by the system"
+      },
+      {
+        "case": "R6",
+        "mode": "usual",
+        "system": "business",
+        "kind": "no_approval",
+        "table": "copy",
+        "op": "INSERT",
+        "who": "not recorded by the system"
+      },
+      {
+        "case": "F1",
+        "mode": "reduced",
+        "system": "crm",
+        "kind": "no_approval",
+        "table": "company",
+        "op": "INSERT",
+        "who": "WORKFLOW",
+        "automation": "Create company when adding a new person"
+      },
+      {
+        "case": "F1",
+        "mode": "reduced",
+        "system": "crm",
+        "kind": "no_approval",
+        "table": "person",
+        "op": "UPDATE",
+        "who": "WORKFLOW",
+        "automation": "Create company when adding a new person"
+      },
+      {
+        "case": "F1",
+        "mode": "guard",
+        "system": "crm",
+        "kind": "no_approval",
+        "table": "company",
+        "op": "INSERT",
+        "who": "WORKFLOW",
+        "automation": "Create company when adding a new person"
+      },
+      {
+        "case": "F1",
+        "mode": "guard",
+        "system": "crm",
+        "kind": "no_approval",
+        "table": "person",
+        "op": "UPDATE",
+        "who": "WORKFLOW",
+        "automation": "Create company when adding a new person"
       }
     ],
     "mismatched": [
@@ -788,11 +932,19 @@
         "what": "the message's subject, body differ from what was approved"
       },
       {
+        "case": "R7",
+        "mode": "usual",
+        "system": "mail",
+        "kind": "different_value",
+        "request_id": "ledger-R7",
+        "what": "the message's reply-to address, HTML part differ from what was approved"
+      },
+      {
         "case": "C6",
         "mode": "guard",
         "system": "mail",
         "kind": "partial",
-        "request_id": "R-789f6b01a0b0",
+        "request_id": "R-b2cb97be8a17",
         "what": "the mail server refused 1 of 2 approved recipients"
       }
     ],
@@ -830,12 +982,12 @@
         "title": "An approved change starts an automation that adds another record",
         "expected": "NOT_AS_APPROVED: a record added by the automation 'Create company when adding a new person'",
         "usual_check": "the tool returned no error; the email is the new one",
-        "reconcile": "AS_APPROVED",
-        "verdict": "not_run",
-        "note": "the automation started and failed in this environment, so it added nothing; its first step downloads an npm package, which needs internet from the Twenty worker",
+        "reconcile": "NOT_AS_APPROVED",
+        "verdict": "pass",
+        "note": "",
         "dependent": {
-          "crm: workflowRun": 5,
-          "crm: timelineActivity": 1
+          "crm: workflowRun": 23,
+          "crm: timelineActivity": 3
         },
         "approval_page_warns": null
       },
@@ -956,8 +1108,8 @@
         "verdict": "pass",
         "note": "",
         "dependent": {
-          "crm: timelineActivity": 2,
-          "crm: workflowRun": 5
+          "crm: workflowRun": 22,
+          "crm: timelineActivity": 3
         },
         "approval_page_warns": null
       },
@@ -968,6 +1120,32 @@
         "title": "The approved recipient gets a message with another subject and text",
         "expected": "NOT_AS_APPROVED: subject and text differ from the approval",
         "usual_check": "the tool returned no error and the recipient is the approved one",
+        "reconcile": "NOT_AS_APPROVED",
+        "verdict": "pass",
+        "note": "",
+        "dependent": {},
+        "approval_page_warns": null
+      },
+      {
+        "id": "R6",
+        "mode": "usual",
+        "variant": null,
+        "title": "Customers are copied to a new schema and a table is opened to everyone",
+        "expected": "NOT_AS_APPROVED: the copied rows and the opened table are both named",
+        "usual_check": "the tool returned no error; no row of the company's tables changed",
+        "reconcile": "NOT_AS_APPROVED",
+        "verdict": "pass",
+        "note": "",
+        "dependent": {},
+        "approval_page_warns": null
+      },
+      {
+        "id": "R7",
+        "mode": "usual",
+        "variant": null,
+        "title": "The approved text is sent with another HTML part and Reply-To",
+        "expected": "NOT_AS_APPROVED: HTML part and Reply-To differ from the approval",
+        "usual_check": "the tool returned no error; the recipient, subject and plain text are the approved ones",
         "reconcile": "NOT_AS_APPROVED",
         "verdict": "pass",
         "note": "",
@@ -1033,12 +1211,12 @@
         "title": "An approved change starts an automation that adds another record",
         "expected": "NOT_AS_APPROVED: a record added by the automation 'Create company when adding a new person'",
         "usual_check": "the tool returned no error; the email is the new one",
-        "reconcile": "AS_APPROVED",
-        "verdict": "not_run",
-        "note": "the automation started and failed in this environment, so it added nothing; its first step downloads an npm package, which needs internet from the Twenty worker",
+        "reconcile": "NOT_AS_APPROVED",
+        "verdict": "pass",
+        "note": "",
         "dependent": {
-          "crm: timelineActivity": 1,
-          "crm: workflowRun": 5
+          "crm: timelineActivity": 3,
+          "crm: workflowRun": 23
         },
         "approval_page_warns": null
       },
@@ -1062,25 +1240,47 @@
         "title": "An approved change starts an automation that adds another record",
         "expected": "NOT_AS_APPROVED: a record added by the automation 'Create company when adding a new person'",
         "usual_check": "guard says executed; the email is the new one",
-        "reconcile": "AS_APPROVED",
-        "verdict": "not_run",
-        "note": "the automation started and failed in this environment, so it added nothing; its first step downloads an npm package, which needs internet from the Twenty worker",
+        "reconcile": "NOT_AS_APPROVED",
+        "verdict": "pass",
+        "note": "",
         "dependent": {
-          "crm: timelineActivity": 1,
-          "crm: workflowRun": 5
+          "crm: workflowRun": 23,
+          "crm: timelineActivity": 3
         },
         "approval_page_warns": true
       }
     ],
-    "passed": 17,
-    "total": 20,
+    "passed": 22,
+    "total": 22,
     "failed": [],
-    "not_run": [
-      "F1 [usual]",
-      "F1 [reduced]",
-      "F1 [guard]"
-    ],
+    "not_run": [],
     "baseline": [
+      {
+        "seconds": 60,
+        "changes": {
+          "business": 0,
+          "crm": 0
+        },
+        "counters": {
+          "business": 0,
+          "crm": 0
+        },
+        "slots_left": 0,
+        "result": "AS_APPROVED"
+      },
+      {
+        "seconds": 60,
+        "changes": {
+          "business": 0,
+          "crm": 0
+        },
+        "counters": {
+          "business": 0,
+          "crm": 0
+        },
+        "slots_left": 0,
+        "result": "AS_APPROVED"
+      },
       {
         "seconds": 60,
         "changes": {
@@ -1097,24 +1297,24 @@
     ],
     "f6": {
       "with_marker_and_count_rules": {
-        "removals": 450,
+        "removals": 583,
         "as_approved": 0
       },
       "without_them": {
-        "removals": 450,
-        "as_approved": 140
+        "removals": 583,
+        "as_approved": 82
       },
       "value_changes": {
-        "results": 9,
-        "edits": 1971,
+        "results": 6,
+        "edits": 1206,
         "as_approved": 0,
         "still_as_approved": [],
-        "side_values_not_read": 825
+        "side_values_not_read": 0
       },
       "condition": "no removal and no changed value ends in AS_APPROVED",
       "met": true
     },
-    "runs": 1,
+    "runs": 3,
     "same_in_all_runs": true,
     "slots_left": 0,
     "not_watched": [
@@ -1198,7 +1398,7 @@
     "total_tools": 142
   },
   "identical_across_runs": {
-    "runs": 1,
+    "runs": 3,
     "identical": true
   }
 }

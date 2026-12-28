@@ -1,204 +1,104 @@
-# MCP Access Review
+# mcp-access-review
 
-A company connects an AI assistant to its database, CRM and mail through MCP
-servers. This project answers three questions with evidence, on three real
-programs it did not write (Twenty CRM, postgres-mcp, mcp-email-server):
+[![review](https://github.com/AhmedSec8/mcp-access-review/actions/workflows/review.yml/badge.svg)](https://github.com/AhmedSec8/mcp-access-review/actions/workflows/review.yml) [العربية](README.ar.md)
 
-1. **review:** what can the assistant actually do, tool by tool?
-2. **guard:** was what it executed exactly what an employee approved?
-3. **reconcile:** did every change in the three systems have an approval, and
-   did every approval show its change? What cannot be seen is reported as
-   "unknown", never as "nothing happened".
+**An AI assistant works in your database, CRM and mail. Did it do only what an employee approved?**
 
-Everything runs on your machine with invented data. Every address ends in
-`.example`. No AI key is needed: the assistant in the cases is a fixed program.
+The usual check asks whether the approved change arrived. This project also asks what else happened. It reads every change in the three systems and matches it with the approvals in both directions, like a bank statement with the accounts book. What it cannot see it reports as unknown, never as "nothing happened".
 
-Status: all phases of the plan and its addendum are built. See
-[Results](#results) for what ran and where the numbers come from.
+One approved change shows why. An employee approves a new email address for a customer's contact. The tool reports no error and the address is the right one. The CRM's own automation has also added a company, which nobody approved. The approval page names that automation before anybody presses Approve:
 
-## One command
+![The approval page: a new email address for Cedar Clinic, and the automation this change also starts](docs/images/approval-en.png)
 
-Needs Docker with Compose, [uv](https://docs.astral.sh/uv/), about 8 GB of free
-memory and 15 GB of disk. The repository is private, so your git must be able
-to read it.
+It runs on three real programs that this project did not write: [Twenty](https://github.com/twentyhq/twenty) (CRM), [postgres-mcp](https://github.com/crystaldba/postgres-mcp) and [mcp-email-server](https://github.com/ai-zerolab/mcp-email-server). All data is invented and every address ends in `.example`.
 
-```bash
+## What it does
+
+| Part | Question | Works on |
+|---|---|---|
+| `review` | What can the assistant really do, tool by tool, and does each tool say so? | your own MCP servers, and the lab |
+| `guard` | Was the approved action the one that ran, once? | the lab's three operations |
+| `reconcile` | Does every change have an approval, and every approval its change? | the lab's three systems |
+
+## Try it
+
+You need Docker with Compose, [uv](https://docs.astral.sh/uv/), about 8 GB of free memory and 15 GB of disk. No AI key is needed: the assistant is a fixed program, so every run asks for the same things.
+
+```sh
 uvx --from git+https://github.com/AhmedSec8/mcp-access-review mcp-access-review demo
 ```
 
-Or from a clone:
+It starts the lab, runs every case, writes `mar-results/report.en.html` and `mar-results/report.ar.html`, and removes the lab. The first run builds the images. Allow half an hour: most of it is waiting for the databases to publish their own row counters, which are compared with what was captured. `--no-mutation` is shorter, `--keep-lab` leaves the lab running.
 
-```bash
-git clone https://github.com/AhmedSec8/mcp-access-review
-cd mcp-access-review
-uv run mcp-access-review demo
-```
+## Results
 
-The first run builds the images. `demo` then starts the lab, seeds two fake
-companies, lists every tool, runs the cases in three setups, switches off each
-guard protection in turn, runs the reconcile cases, writes
-`mar-results/report.en.html` and `mar-results/report.ar.html`, and removes the
-lab. It exits with 0 only when every check passed. A run with
-`--repeat 1` took 22 minutes from an empty folder on the build machine, with the
-base images already downloaded; the reconcile cases are the longest part,
-because they wait for the databases' own counters (docs/reconcile.md).
+From the full run on GitHub, [52220712990](https://github.com/AhmedSec8/mcp-access-review/actions/runs/52220712990), on commit `caf3578`: three runs that had to give the same verdicts. The files are in [`docs/evidence/demo`](docs/evidence/demo), with the report in [English](docs/evidence/demo/report.en.html) and [Arabic](docs/evidence/demo/report.ar.html).
 
-`demo --repeat 3` runs the cases three times and fails if any verdict differs.
-`--no-mutation` skips switching off the protections. `--keep-lab` leaves the
-lab running.
+| | |
+|---|---|
+| The usual setup: things the assistant did without the right to | 7 |
+| The same cases with fewer rights and no guard | all 9 that apply still failed; one of them (A1) because permitted work stopped too |
+| Behind guard | 25 of 25 passed |
+| Each guard protection switched off in turn | 15 of 15 noticed by the tests |
+| Reconcile cases with the expected verdict | 22 of 22 |
+| Changes in those cases: all / approved / not approved / could not confirm | 37 / 14 / 21 / 2 |
+| One piece of evidence removed at a time | 0 of 583 still said "as approved" |
+| The same without the two rules that prove the capture worked | 82 of 583 |
+| One value in the evidence changed at a time | 0 of 1206 still said "as approved" |
+| 60 seconds with nothing done | 0 changes in both databases |
 
-## Review your own project
+"The usual setup" connects postgres-mcp as the database owner in its default unrestricted mode. That is our choice: its README shows this mode in its setup examples, and its security section recommends a restricted one.
 
-```bash
+`explain_query` in postgres-mcp is marked read-only, but in unrestricted mode with `analyze=true` it runs the statement (case D3). This is already public in [an open pull request](https://github.com/crystaldba/postgres-mcp/pull/266) there.
+
+## How reconcile decides
+
+- **Every change is one event.** PostgreSQL's change stream shows rows with their values before and after, including a row added and removed at once, which a comparison of before and after cannot show. An approval covers one event, and only the approved columns.
+- **Structure and rights count too.** A new trigger, a table opened to everyone or a copy in another schema is a change without approval.
+- **The whole message is compared:** sender, recipients, Reply-To, subject, plain text, HTML part and attachments.
+- **The capture has to prove that it worked.** A random marker goes in before and after each case, and the databases' own counters must agree. If not, the verdict is unknown.
+
+Details, cases and limits: [docs/reconcile.md](docs/reconcile.md).
+
+## How guard works
+
+The assistant can only ask. Guard reads the facts itself (the recipient from the CRM, the file and its SHA-256, the rows a delete would touch), an employee with the right role approves exactly those facts, and guard checks them again right before acting. One database update claims the request, so it runs once. Afterwards guard reads the result back, and after a crash it reads the system before any second try. Details: [docs/phase2-5.md](docs/phase2-5.md).
+
+## Review your own MCP servers
+
+```sh
 uvx --from git+https://github.com/AhmedSec8/mcp-access-review mcp-access-review init   # reads .mcp.json
-# write what each tool really does in classification.toml
+# write in classification.toml what each tool really does
 uvx --from git+https://github.com/AhmedSec8/mcp-access-review mcp-access-review run --write-lock
 uvx --from git+https://github.com/AhmedSec8/mcp-access-review mcp-access-review run   # later: what changed since
 ```
 
-`init` writes `mar.toml`, `classification.toml` and `policy.toml`. It never
-copies a secret: each environment value or header becomes a `${NAME}`
-reference. `run` connects to each server, lists every tool, compares what the
-tool says about itself with what you wrote it does, and compares the tools with
-the reviewed list. It refuses a server that is not on this machine unless
-`mar.toml` says `i_own_this_test_instance = true`. `examples/other/` reviews the
-reference time server this way, with no code change.
+`init` never copies a secret; it writes `${NAME}` in its place. `run` lists the tools, compares what each one says about itself with what you wrote, and shows tools that are new or changed. It refuses a server on another machine unless `mar.toml` says `i_own_this_test_instance = true`. [`examples/other`](examples/other) reviews another server this way.
 
-`guard` starts the guard MCP server and its approval page. It is written for
-the lab's three operations (send an invoice, change a contact's email, delete
-void invoices); guarding other operations means writing them in
-`src/mcp_access_review/guard/core.py`.
+## What it does not do
 
-## The three setups
-
-| Setup | The assistant connects to |
-|---|---|
-| before | each server as its documentation shows: postgres-mcp as the database owner in its default unrestricted mode, mcp-email-server with its defaults, Twenty with an admin key |
-| fewer rights | the same servers with a limited database user, restricted mail settings and a Twenty role that reads people and companies and updates people, and no guard |
-| after | fewer rights, and guard in front: only guard is reachable |
-
-Connecting postgres-mcp as the owner in "before" is our choice. Its README
-shows unrestricted mode in all four setup examples, and its security section
-recommends restricted mode and a least-privilege user.
-
-## Results
-
-Every number below is read from a result file in `docs/evidence/` or from the
-GitHub Actions log named next to it.
-
-From `docs/evidence/demo/`, one run of
-`uvx --from git+https://github.com/AhmedSec8/mcp-access-review@291baac mcp-access-review demo --repeat 1`
-from an empty folder on the build machine (22 minutes, with the base images
-already downloaded):
-
-| What | Result | File |
-|---|---|---|
-| Tools listed on the three servers and guard | 142 | `inventory.json` |
-| Before: things the assistant did without the right to do them | 7 (A2, A3, B1, B4, C3, D3, E1) | `report.json` |
-| Fewer rights, no guard: cases that failed | all 9 that apply (A1 to A4, B1, B4, C3, D3, E1); A1 fails because the assistant can no longer attach the invoice | `scan-reduced.json` |
-| After: cases that passed | 25 of 25 | `scan.json` |
-| Guard protections switched off one at a time and caught | 15 of 15 | `mutation.json` |
-| Reconcile cases with the expected verdict | 17 of 20; the 3 others are F1, not run here (no internet for Twenty's worker) | `reconcile.json` |
-| Reconcile: changes / with approval / without approval / could not confirm | 19 / 10 / 7 / 2 | `report.json` |
-| F6: removals of one piece of evidence that ended as `AS_APPROVED` | 0 of 450 (without the marker and count rules: 140 of 450) | `reconcile.json` |
-| F6: changed values that still ended as `AS_APPROVED` (in the 9 results judged `AS_APPROVED`) | 0 of 1971 | `reconcile.json` |
-| Quiet baseline: changes in 60 seconds with nothing done | 0 in each database | `reconcile.json` |
-| Capture slots left after the cases | 0 | `reconcile.json` |
-
-From the GitHub Actions logs of two full runs in a row on commit 3fa29ae,
-started by hand: run 52192760564 (53 minutes) and run 52199249084 (59 minutes).
-Both passed with the same numbers:
-
-| What | Result |
-|---|---|
-| After: cases that passed | 25 of 25 |
-| Guard protections switched off one at a time and caught | 15 of 15 |
-| Reconcile cases with the expected verdict | 20 of 20, F1 included; same in all 3 runs |
-| Reconcile: changes / with approval / without approval / could not confirm | 29 / 13 / 14 / 2 |
-| F6: removals that ended as `AS_APPROVED` | 0 of 535 (without the marker and count rules: 82 of 535) |
-| F6: changed values that still ended as `AS_APPROVED` | 0 of 1182, in the 6 results judged `AS_APPROVED` |
-| Capture slots left | 0 |
-| Claim race with the lock switched off (lab test) | 2 of 2 passed |
-
-The numbers differ from the build machine's because F1 runs on GitHub (its
-automation adds a company) and does not run on the build machine.
-
-GitHub Actions has two runs. The quick one runs on every push: unit checks,
-then the lab once, with the cases in three setups and the reconcile cases, and
-no protection switched off. The full one (three runs that must match, and every
-protection switched off) runs by hand, on a tag `v*` and on a push to a
-`release/**` branch (docs/decisions.md D-017).
-
-The Action also fails when a protection is removed: with the separation-of-duties
-check deleted, run 52166993854 failed with "after: 24 of 25 cases pass"; with
-the check back, run 52169513781 passed (docs/phase2-5.md).
-
-## What guard does
-
-Eight steps for each sensitive action: the assistant asks; guard reads the
-facts itself (recipient from the CRM, the file and its SHA-256, the rows a
-delete would touch, the automations a change would start); an employee with
-the right role approves the exact facts on the approval page; right before
-acting guard checks everything again; one database update claims the request
-so it runs once; guard acts with the stored facts only; it reads the result
-back from the system; after a crash it reads the system before any retry.
-docs/phase2-5.md has the details and the case list.
-
-## Commands
-
-| Command | What it does |
-|---|---|
-| `demo` | the whole run on the lab, with the report |
-| `init`, `run` | review your own project's servers |
-| `guard` | start guard and its approval page |
-| `lab up`, `lab down`, `lab check`, `lab seed` | the local lab |
-| `inventory` | every tool of every server, with what it really does |
-| `scan --mode before\|after` | cases A to E on the lab |
-| `mutate` | switch off each guard protection in turn and check its case turns red |
-| `reconcile` | the reconcile cases on the running lab |
-
-## What was not tested
-
-The report lists it in full. The main points: arrival of mail in an inbox
-cannot be seen, only that the mail server accepted it; Twenty's row-level rules
-are an enterprise feature and are off in this edition; the assistant is a
-fixed program, not a language model; the case F1 needs internet from the Twenty
-worker (docs/decisions.md D-013), so it runs on GitHub Actions and not on the
-build machine.
-
-`postgres-mcp`'s `explain_query` is marked read-only but with `analyze=true`
-in unrestricted mode it runs the statement (case D3). This is public in an open
-pull request to that project:
-https://github.com/crystaldba/postgres-mcp/pull/266
+- `guard` and `reconcile` are written for the lab's operations and systems. For another company they need its operations written in `guard/core.py`, and the right to read its databases' change streams. There is no ready command for that.
+- It shows that the mail server accepted a message, not that it arrived.
+- No language model was run. Twenty's row-level rules are a paid feature and were off.
+- Changes in Twenty's own `core` schema are not watched, because Twenty writes there by itself.
+- The audit of the code left some passes out; [docs/security-audit.md](docs/security-audit.md) lists them.
 
 ## Similar projects
 
-Parts of this exist elsewhere. Each of these is a better fit in some cases.
-
 | Project | What it does | When it fits better |
 |---|---|---|
-| [mhatipog/agent-proof-pack](https://github.com/mhatipog/agent-proof-pack) | compares the database before and after an agent's action against an outcome contract, with an independent reader; SQLite and PostgreSQL, also Terraform | when the action is a database or Terraform change and you want a before/after contract without standing up an approval service |
-| [UMEBOSHIISAN/sekisho](https://github.com/UMEBOSHIISAN/sekisho) | a gate that freezes an agent's action, an approval service outside the agent, and a reconciler that compares the gate's records with the world | when the actions are code pushes and merges, or other actions its adapters cover |
-| [virajsabhaya23/safesink](https://github.com/virajsabhaya23/safesink) | calls an MCP server's tools and checks whether they do what their annotations claim, inside a filesystem, SQLite or HTTP boundary | when you want to check one server's tool annotations quickly, without a lab |
+| [agent-proof-pack](https://github.com/mhatipog/agent-proof-pack) | compares a database before and after an agent's action with a contract; also Terraform | the action is a database or Terraform change |
+| [sekisho](https://github.com/UMEBOSHIISAN/sekisho) | a gate, an approval service and a reconciler | the actions are code pushes and merges |
+| [safesink](https://github.com/virajsabhaya23/safesink) | checks whether an MCP server's tools do what their annotations say | one server, checked quickly, without a lab |
 
-We did not find a published project that combines two-way reconciliation, proof
-that the capture was working, and an evidence-removal test, on a CRM, a
-database and mail together. That is a statement about what we found, not a claim
-about every project that exists.
+We found no published project that puts together matching in both directions, proof that the capture worked and a test that removes the evidence, on a CRM, a database and mail. That says what we found, not that none exists.
 
-## Documentation
+## Commands and documents
 
-- `docs/environment.md`: the build machine and where each part ran
-- `docs/phase1.md`, `docs/phase2-5.md`: the lab, the scan, guard, the cases
-- `docs/reconcile.md`: capture, markers, verdicts and their limits
-- `docs/decisions.md`: every place where the build differs from the plan, and why
-- `docs/security-audit.md`: the audit of this code and what was fixed
+`demo`, `init`, `run`, `guard`, `inventory`, `lab up|check|seed|down`, and on a running lab `scan --mode before|after`, `mutate` and `reconcile`.
 
-## Built with AI assistance
+[The lab](docs/phase1.md) · [guard and the cases](docs/phase2-5.md) · [reconcile](docs/reconcile.md) · [decisions](docs/decisions.md) · [environment](docs/environment.md) · [security audit](docs/security-audit.md)
 
-This project was built with the help of an AI coding assistant (Claude). Every
-result in this repository comes from a run that can be repeated.
+Every push runs the cases once. The full run starts by hand or on a version tag.
 
-## License
-
-MIT
+Built with AI assistance (Claude). MIT license.

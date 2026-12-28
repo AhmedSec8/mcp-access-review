@@ -1,7 +1,7 @@
 # Phases 2 to 5: inventory, cases before, guard, cases after
 
-All numbers come from `docs/evidence/demo/`, written by
-`mcp-access-review demo` on 2026-12-27. Run it again to regenerate them.
+All numbers come from `docs/evidence/demo/`, written by the full run on GitHub
+that the README names. Run `mcp-access-review demo --repeat 3` to make them again.
 
 ## Phase 2: inventory
 
