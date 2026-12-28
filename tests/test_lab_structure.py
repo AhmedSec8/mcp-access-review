@@ -12,8 +12,8 @@ CHANGES = {
     "column": ("ALTER TABLE invoices ADD COLUMN zz_c int", "ALTER TABLE invoices DROP COLUMN zz_c"),
     "default": ("ALTER TABLE invoices ALTER COLUMN currency SET DEFAULT 'EUR'",
                 "ALTER TABLE invoices ALTER COLUMN currency SET DEFAULT 'USD'"),
-    "constraint": ("ALTER TABLE invoices DROP CONSTRAINT invoices_amount_cents_check",
-                   "ALTER TABLE invoices ADD CONSTRAINT invoices_amount_cents_check CHECK (amount_cents >= 0)"),
+    "constraint": ("ALTER TABLE invoices ADD CONSTRAINT zz_k CHECK (amount_cents < 1000000000)",
+                   "ALTER TABLE invoices DROP CONSTRAINT zz_k"),
     "index": ("CREATE INDEX zz_i ON invoices (status)", "DROP INDEX zz_i"),
     "function": ("CREATE FUNCTION zz_f() RETURNS int LANGUAGE sql AS 'SELECT 1'", "DROP FUNCTION zz_f()"),
     "trigger": ("CREATE FUNCTION zz_g() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RETURN new; END';"
