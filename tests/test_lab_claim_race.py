@@ -1,5 +1,5 @@
 """C4 with the claim lock switched off must always end with two claims, however the two
-guard instances are timed (review of 4977cf4). Needs the lab's guard database;
+guard instances are timed (review of 26b2a57). Needs the lab's guard database;
 skipped without it. CI runs it in the lab job, after the lab is up."""
 
 from __future__ import annotations

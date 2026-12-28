@@ -70,6 +70,18 @@ SHOWN = {
     "delete_void_invoices": ["customer", "condition", "invoice_ids"],
 }
 
+# What the tables of requests say. The code stays in the cell's data-value.
+WORDS = {
+    "en": {"send_invoice": "Send an invoice", "update_customer_email": "Change a customer's email",
+           "delete_void_invoices": "Delete void invoices", "pending": "waiting for approval", "approved": "approved, not run yet",
+           "rejected": "rejected", "executing": "running", "executed": "done", "not_executed": "not run", "partial": "partly done",
+           "refused": "refused", "expired": "expired", "unknown": "unknown, needs a person to look"},
+    "ar": {"send_invoice": "إرسال فاتورة", "update_customer_email": "تغيير بريد عميل",
+           "delete_void_invoices": "حذف الفواتير الملغاة", "pending": "بانتظار الموافقة", "approved": "موافق عليه ولم يُنفّذ بعد",
+           "rejected": "مرفوض", "executing": "قيد التنفيذ", "executed": "تم التنفيذ", "not_executed": "لم يُنفّذ", "partial": "نُفّذ جزئيًا",
+           "refused": "مُنع", "expired": "انتهت مدته", "unknown": "غير معروف، ويحتاج شخصًا يراجعه"},
+}
+
 CSS = """
 body{font-family:Arimo,"Noto Naskh Arabic",Arial,sans-serif;margin:0;color:#1d1d1f;background:#fafafa;line-height:1.5}
 main{max-width:860px;margin:2rem auto;padding:0 1rem}
@@ -86,6 +98,12 @@ input{font:inherit;padding:.35rem;width:100%;max-width:22rem}label{display:block
 header{display:flex;justify-content:space-between;align-items:center}
 a{color:#0b57d0}
 """
+
+
+def _word(code: str, lang: str, field: str = "") -> str:
+    """A table cell with the word for an operation or status, and the code itself for tests and scripts."""
+    name = f' data-field="{field}"' if field else ""
+    return f'<td{name} data-value="{html.escape(code)}">{html.escape(WORDS[lang].get(code, code))}</td>'
 
 
 def _lang(request: Request) -> str:
@@ -204,14 +222,14 @@ def build_app() -> Starlette:
         rows = store.pending_for_tenant(emp.tenant_id)
         items = "".join(
             f'<tr><td><a href="/requests/{html.escape(r["id"])}">{html.escape(r["id"])}</a></td>'
-            f'<td>{html.escape(r["operation"])}</td><td>{html.escape(r["requester"])}</td></tr>'
+            f'{_word(r["operation"], lang)}<td>{html.escape(r["requester"])}</td></tr>'
             for r in rows
         )
         pending = (f'<table><tr><th>{t["request"]}</th><th>{t["operation"]}</th><th>{t["requester"]}</th></tr>{items}</table>'
                    if rows else f'<p>{t["none"]}</p>')
         recent = "".join(
             f'<tr><td><a href="/requests/{html.escape(r["id"])}">{html.escape(r["id"])}</a></td>'
-            f'<td>{html.escape(r["operation"])}</td><td>{html.escape(r["status"])}</td></tr>'
+            f'{_word(r["operation"], lang)}{_word(r["status"], lang)}</tr>'
             for r in store.recent_for_tenant(emp.tenant_id)
         )
         body = (
@@ -250,9 +268,9 @@ def build_app() -> Starlette:
         err = f'<p class="err">{html.escape(request.query_params["error"])}</p>' if request.query_params.get("error") else ""
         body = (
             f'{msg}{err}<h2>{t["request"]} {html.escape(row["id"])}</h2>'
-            f'<table><tr><th>{t["operation"]}</th><td>{html.escape(row["operation"])}</td></tr>'
+            f'<table><tr><th>{t["operation"]}</th>{_word(row["operation"], lang, "operation")}</tr>'
             f'<tr><th>{t["requester"]}</th><td>{html.escape(row["requester"])}</td></tr>'
-            f'<tr><th>{t["status"]}</th><td data-field="status">{html.escape(row["status"])}</td></tr></table>'
+            f'<tr><th>{t["status"]}</th>{_word(row["status"], lang, "status")}</tr></table>'
             f'<h2>{t["facts"]}</h2><p class="note">{t["note"]}</p><table>{rows_html}</table><p>{actions}</p>'
             f'<p><a href="/">{t["back"]}</a></p>'
         )

@@ -117,4 +117,4 @@ nothing else. GitHub Actions run 52166993854 failed: the demo printed
 "after: 24 of 25 cases pass" and exited with 1. The next commit on the branch
 put the check back, and run 52169513781 passed. Deleting the branch was refused
 from the build machine, so `ci-proof-broken` is still on GitHub; its last commit
-is the same code as commit 24098bc on main.
+is the same code as commit c1419eb on main.

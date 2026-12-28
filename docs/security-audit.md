@@ -1,7 +1,7 @@
 # Security audit of the code (Phase 7)
 
 Method: the Cloudflare `security-audit` skill, unit review mode, on commit
-`20ef4db`. Six units (45 files) were reviewed by six read-only reviewer agents,
+`a0a6a58`. Six units (45 files) were reviewed by six read-only reviewer agents,
 then every finding had a second check by separate agents, then one cross-unit
 pass. The skill's own scripts planned the units, merged the replies and wrote
 the report. Model: claude-opus-5-5 at high effort.

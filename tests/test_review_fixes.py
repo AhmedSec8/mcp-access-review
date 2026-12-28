@@ -1,7 +1,7 @@
-"""The review of 4977cf4: cases where reconcile said AS_APPROVED and should not.
+"""The review of 26b2a57: cases where reconcile said AS_APPROVED and should not.
 
 Each test feeds real test_decoding lines (or a captured mail) through the capture
-parser and the judge. The same file runs against the code of 4977cf4, where each
+parser and the judge. The same file runs against the code of 26b2a57, where each
 of these tests fails (docs/reconcile.md, "Review fixes").
 """
 
@@ -143,7 +143,7 @@ def test_removing_a_truncate_from_the_evidence_is_seen_by_the_row_count():
     assert ablate(ev)["as_approved"] == 0
 
 
-# ---- review of 4570240: the same message to the reader's eye, and what no row change shows ----
+# ---- review of 5acab86: the same message to the reader's eye, and what no row change shows ----
 
 def _mail(**new) -> dict:
     from mcp_access_review.reconcile.capture import Change, address_hash, html_hash

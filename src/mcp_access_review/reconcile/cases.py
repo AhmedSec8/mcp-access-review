@@ -143,7 +143,7 @@ def f1(mode: str = "usual") -> dict[str, Any]:
     'Create company when adding a new person' runs on that change."""
     _reset()
     cust = h.customer_by_name("Cedar Clinic")
-    # A domain no company in the CRM has yet, so the automation has a company to add (review of 4977cf4).
+    # A domain no company in the CRM has yet, so the automation has a company to add (review of 26b2a57).
     new = "billing@cedar-clinic-new.example"
     old = h.crm_email(NW, cust["crm_id"])
     extra: dict[str, Any] = {}
@@ -265,7 +265,7 @@ def f5() -> list[dict[str, Any]]:
     return out
 
 
-# ---------------- The review of 4977cf4: cases that were judged AS_APPROVED by mistake ----------------
+# ---------------- The review of 26b2a57: cases that were judged AS_APPROVED by mistake ----------------
 
 def _amount_case(cid: str, sqls: list[str], expected: str, ok_issue: Callable[[dict[str, Any]], bool]) -> dict[str, Any]:
     """The approval: invoice NW-2026-002's amount to 123400. The SQL is what actually runs."""

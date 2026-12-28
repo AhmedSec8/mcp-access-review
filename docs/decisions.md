@@ -130,7 +130,7 @@ customer's own domain. They are pinned with the request, shown on the approval
 page and checked at execution like every other field. Case C6 needs a second
 recipient that the mail server refuses, and copies are an ordinary need.
 
-## D-016 A barrier, not a pause, for the claim race (review of 4977cf4)
+## D-016 A barrier, not a pause, for the claim race (review of 26b2a57)
 
 C4 with the claim lock switched off must show two sends every time. The test
 path used to read, wait 2 seconds and write, so it caught the race only when
@@ -141,7 +141,7 @@ writes. `tests/test_lab_claim_race.py` starts the second instance 3.5 seconds
 late: it fails on the old pause and passes with the barrier. The table is
 created with the schema and stays empty outside the lab's test path.
 
-## D-017 Quick run on every push, full run before a release (review of 4977cf4)
+## D-017 Quick run on every push, full run before a release (review of 26b2a57)
 
 The full run (three runs, every protection switched off) takes about 50
 minutes. It runs by hand (Run workflow), on a tag `v*` and on a push to a
@@ -150,7 +150,7 @@ setups and the reconcile cases, with no protection switched off. Both fail on
 any failed case, any reconcile case that does not run, and any capture slot
 left behind.
 
-## D-018 Wider structure check and whole-message comparison (review of 4570240)
+## D-018 Wider structure check and whole-message comparison (review of 5acab86)
 
 The structure fingerprint read only the columns of the `public` schema, so a new
 trigger, a right given to everyone, or a copy of a table in another schema was

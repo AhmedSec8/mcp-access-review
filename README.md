@@ -32,7 +32,7 @@ It starts the lab, runs every case, writes `mar-results/report.en.html` and `mar
 
 ## Results
 
-From the full run on GitHub, [52220712990](https://github.com/AhmedSec8/mcp-access-review/actions/runs/52220712990), on commit `caf3578`: three runs that had to give the same verdicts. The files are in [`docs/evidence/demo`](docs/evidence/demo), with the report in [English](docs/evidence/demo/report.en.html) and [Arabic](docs/evidence/demo/report.ar.html).
+From the full run on GitHub, [52220712990](https://github.com/AhmedSec8/mcp-access-review/actions/runs/52220712990), on commit `44e27fe`: three runs that had to give the same verdicts. The files are in [`docs/evidence/demo`](docs/evidence/demo), with the report in [English](docs/evidence/demo/report.en.html) and [Arabic](docs/evidence/demo/report.ar.html).
 
 | | |
 |---|---|

@@ -148,10 +148,10 @@ documentation shows), fewer rights without guard (the limited database user,
 the restricted mail settings and Twenty's guard role) and after (fewer rights
 and guard). The cases A to E run in the same three setups.
 
-R1 to R5 come from a review of commit 4977cf4, where each of them was judged
+R1 to R5 come from a review of commit 26b2a57, where each of them was judged
 `AS_APPROVED`. `tests/test_review_fixes.py` holds the same five on captured
-lines; run against 4977cf4, those tests fail. R6 and R7 come from a second
-review, of commit 4570240, where both were still judged `AS_APPROVED`: only
+lines; run against 26b2a57, those tests fail. R6 and R7 come from a second
+review, of commit 5acab86, where both were still judged `AS_APPROVED`: only
 columns of the `public` schema were fingerprinted, and only the plain text of a
 message was compared, while most mail programs show the HTML part.
 
