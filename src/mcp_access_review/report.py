@@ -265,6 +265,11 @@ table.rows tr.head{display:none}table.rows td{display:block;border:0;padding:.15
 table.rows td[data-label]::before{content:attr(data-label) ": ";color:#555}
 table.four{min-width:0;width:100%}
 }
+@page{size:A4;margin:16mm 14mm}
+@media print{
+body{font-size:10pt}main{max-width:none;margin:0;padding:0}
+tr,li,.answer,.note{break-inside:avoid}h2,h3,tr.head{break-after:avoid}
+}
 """
 
 
@@ -279,7 +284,7 @@ RL = {
         "four_note": "Totals over the {n} reconcile cases of run 1 in this report, in every setup. Cases that did not run here are left out.",
         "unapproved": "Changes without an approval",
         "mismatched": "Approved changes that did not happen as approved",
-        "system": "System", "what": "What", "who": "Made by", "todo": "What to do",
+        "system": "System", "what": "What", "who": "Made by", "count": "Count", "todo": "What to do",
         "rec_cases": "Reconcile cases", "usual": "The usual check", "rec": "Reconcile", "result": "Result", "setup_col": "Setup",
         "setups": "Three setups", "setups_text": "Before: each server as its documentation shows. Fewer rights: the same assistant with the limited database user, the restricted mail settings and Twenty's guard role, and no guard. After: fewer rights and guard.",
         "reduced": "Fewer rights",
@@ -301,7 +306,7 @@ RL = {
         "four_note": "المجموع على {n} حالة مطابقة في التشغيل الأول من هذا التقرير، في كل الأوضاع. الحالات التي لم تُشغّل هنا غير محسوبة.",
         "unapproved": "تغييرات بدون موافقة",
         "mismatched": "تغييرات موافق عليها لم تحدث كما وُوفق عليها",
-        "system": "النظام", "what": "ما هو", "who": "من فعله", "todo": "ماذا يُنصح",
+        "system": "النظام", "what": "ما هو", "count": "العدد", "who": "من فعله", "todo": "ماذا يُنصح",
         "rec_cases": "حالات المطابقة", "usual": "الفحص المعتاد", "rec": "المطابقة", "result": "النتيجة", "setup_col": "الوضع",
         "setups": "ثلاثة أوضاع", "setups_text": "قبل: كل خادم كما في توثيقه. صلاحيات أقل: المساعد نفسه بمستخدم قاعدة البيانات المحدود وإعداد البريد المقيّد ودور guard في Twenty، بدون guard. بعد: صلاحيات أقل مع guard.",
         "reduced": "صلاحيات أقل",
@@ -540,14 +545,25 @@ def _reconcile_html(rep: dict[str, Any], lang: str) -> tuple[str, str]:
         if i["kind"] == "no_approval":
             return ADVICE[lang].get(i["who"] if i["who"] in ("WORKFLOW", "API") else "none", "")
         return ADVICE[lang].get(i["kind"], "")
-    un = "".join(f'<tr><td>{esc(i["case"])} [{esc(ml.get(i["mode"], i["mode"]))}]</td><td>{esc(rl["systems"].get(i["system"], i["system"]))}</td>'
-                 f'<td>{esc(what(i))}</td><td>{esc(who(i))}</td><td>{esc(advice(i))}</td></tr>' for i in rc["unapproved"])
+
+    # The same change several times in one case is one row with its count, and each piece of advice is written once.
+    same: dict[tuple[str, ...], int] = {}
+    advised: dict[str, list[str]] = {}
+    for i in rc["unapproved"]:
+        key = (f'{i["case"]} [{ml.get(i["mode"], i["mode"])}]', rl["systems"].get(i["system"], i["system"]), what(i), who(i))
+        same[key] = same.get(key, 0) + 1
+        cases = advised.setdefault(advice(i), [])
+        if i["case"] not in cases:
+            cases.append(i["case"])
+    un = "".join("<tr>" + "".join(f"<td>{esc(x)}</td>" for x in (*key, str(n))) + "</tr>" for key, n in same.items())
+    todo = "".join(f'<li>{esc((", " if lang == "en" else "، ").join(cases))}: {esc(text)}</li>' for text, cases in advised.items() if text)
     mm = "".join(f'<tr><td>{esc(i["case"])} [{esc(ml.get(i["mode"], i["mode"]))}]</td><td>{esc(rl["systems"].get(i["system"], i["system"]))}</td>'
                  f'<td>{esc(what(i))}</td><td>{esc(advice(i))}</td></tr>' for i in rc["mismatched"])
     top = (f'<h2>{esc(rl["four"])}</h2>{lead}<table class="four">{four}</table>'
            f'<p><small>{esc(rl["four_note"].format(n=sum(c["verdict"] != "not_run" for c in rc["cases"])))}</small></p>'
            f'<h3>{esc(rl["unapproved"])}</h3><table><tr><th>{esc(t["case"])}</th><th>{esc(rl["system"])}</th><th>{esc(rl["what"])}</th>'
-           f'<th>{esc(rl["who"])}</th><th>{esc(rl["todo"])}</th></tr>{un}</table>'
+           f'<th>{esc(rl["who"])}</th><th>{esc(rl["count"])}</th></tr>{un}</table>'
+           + (f'<h3>{esc(rl["todo"])}</h3><ul>{todo}</ul>' if todo else "")
            + (f'<h3>{esc(rl["mismatched"])}</h3><table><tr><th>{esc(t["case"])}</th><th>{esc(rl["system"])}</th><th>{esc(rl["what"])}</th>'
               f'<th>{esc(rl["todo"])}</th></tr>{mm}</table>' if mm else ""))
     rows = "".join(

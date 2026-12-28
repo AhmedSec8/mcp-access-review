@@ -202,3 +202,19 @@ def test_arabic_evidence_keeps_guard_messages_whole():
         "الحالة: executed؛ الإعادة: رُفض: الطلب في حالة executed ولا يمكن تنفيذه"
     assert evidence_ar("support reads invoices: allowed") == "الدعم يقرأ الفواتير: مسموح"
     assert evidence_ar("something new") == "something new"
+
+
+def test_report_shows_a_repeated_change_once_with_its_count() -> None:
+    import json
+    import re
+    from pathlib import Path
+
+    from mcp_access_review.report import render_html
+    rep = json.loads((Path(__file__).parent.parent / "docs/evidence/demo/report.json").read_text())
+    for lang, heading in (("en", "Changes without an approval"), ("ar", "تغييرات بدون موافقة")):
+        page = render_html(rep, lang)
+        table = page[page.index(heading):]
+        rows = re.findall(r"<tr>(.*?)</tr>", table[:table.index("</table>")], re.S)
+        cells = [re.findall(r"<td[^>]*>(.*?)</td>", r) for r in rows]
+        assert len({tuple(c[:4]) for c in cells}) == len(cells)
+        assert sum(int(c[4]) for c in cells) == rep["reconcile"]["numbers"]["without_approval"]
