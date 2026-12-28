@@ -105,7 +105,23 @@ already downloaded):
 | Quiet baseline: changes in 60 seconds with nothing done | 0 in each database | `reconcile.json` |
 | Capture slots left after the cases | 0 | `reconcile.json` |
 
-CI_PLACEHOLDER
+From the GitHub Actions logs of two full runs in a row on commit 3fa29ae,
+started by hand: run 52192760564 (53 minutes) and run 52199249084 (59 minutes).
+Both passed with the same numbers:
+
+| What | Result |
+|---|---|
+| After: cases that passed | 25 of 25 |
+| Guard protections switched off one at a time and caught | 15 of 15 |
+| Reconcile cases with the expected verdict | 20 of 20, F1 included; same in all 3 runs |
+| Reconcile: changes / with approval / without approval / could not confirm | 29 / 13 / 14 / 2 |
+| F6: removals that ended as `AS_APPROVED` | 0 of 535 (without the marker and count rules: 82 of 535) |
+| F6: changed values that still ended as `AS_APPROVED` | 0 of 1182, in the 6 results judged `AS_APPROVED` |
+| Capture slots left | 0 |
+| Claim race with the lock switched off (lab test) | 2 of 2 passed |
+
+The numbers differ from the build machine's because F1 runs on GitHub (its
+automation adds a company) and does not run on the build machine.
 
 GitHub Actions has two runs. The quick one runs on every push: unit checks,
 then the lab once, with the cases in three setups and the reconcile cases, and
