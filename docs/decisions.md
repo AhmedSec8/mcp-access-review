@@ -149,3 +149,14 @@ minutes. It runs by hand (Run workflow), on a tag `v*` and on a push to a
 setups and the reconcile cases, with no protection switched off. Both fail on
 any failed case, any reconcile case that does not run, and any capture slot
 left behind.
+
+## D-018 Wider structure check and whole-message comparison (review of 4570240)
+
+The structure fingerprint read only the columns of the `public` schema, so a new
+trigger, a right given to everyone, or a copy of a table in another schema was
+judged as approved. It now reads the catalog (docs/reconcile.md lists what), and
+every schema of the business database is watched. A message is compared with its
+approval in full: sender, Reply-To and HTML part as well as subject, plain text
+and attachments. mcp-email-server refuses a sender that is not the account's own,
+so R7 changes the HTML part and Reply-To only; the sender is covered by a unit
+test.

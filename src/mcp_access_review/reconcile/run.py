@@ -16,7 +16,9 @@ from typing import Any, Callable, Iterator
 import psycopg
 
 from mcp_access_review.lab.paths import env_value
-from mcp_access_review.reconcile.capture import MailWatch, PgWatch, new_token, normal_text, short_hash
+from mcp_access_review.reconcile.capture import (
+    MailWatch, PgWatch, address_hash, fingerprint, html_hash, new_token, normal_text, short_hash, structure_changes,
+)
 from mcp_access_review.reconcile.match import AUTOMATIC, judge
 
 MAILPIT_API = "http://127.0.0.1:8025/api/v1"
@@ -82,7 +84,7 @@ def remove_automation_records() -> None:
 class Watches:
     def __init__(self, mail_search: str | None = None) -> None:
         self.pg = {
-            "business": PgWatch("business", business_url(), ["public"], "business database"),
+            "business": PgWatch("business", business_url(), ["*"], "business database"),
             "crm": PgWatch("crm", crm_url(), ["workspace_*"], "Twenty"),
         }
         self.mail = MailWatch(MAILPIT_API, search=mail_search)
@@ -109,7 +111,7 @@ class Watches:
         self.settle()
         self.count0 = {k: w.counters() for k, w in self.pg.items()}
         self.mail_total0 = self.mail.total()
-        self.schema0 = {k: w.schema_fingerprint() for k, w in self.pg.items()}
+        self.structure0 = {k: w.structure() for k, w in self.pg.items()}
         self.rows0 = {k: w.row_counts() for k, w in self.pg.items()}
         for w in self.pg.values():
             w.start()
@@ -128,7 +130,7 @@ class Watches:
             try:
                 w.marker(self.tokens[k][1])
                 count = w.counters() - self.count0[k]
-                schema1 = w.schema_fingerprint()
+                structure1 = w.structure()
                 rows1 = w.row_counts()
                 got = w.read()
             except psycopg.Error:
@@ -136,7 +138,8 @@ class Watches:
             systems[k] = {
                 "watched": w.label, "markers_sent": self.tokens[k], "markers_seen": got["markers"],
                 "count": count, "changes": [c.as_dict() for c in got["changes"]], "unparsed": got["unparsed"],
-                "schema_before": self.schema0[k], "schema_after": schema1,
+                "schema_before": fingerprint(self.structure0[k]), "schema_after": fingerprint(structure1),
+                "structure_changes": structure_changes(self.structure0[k], structure1),
                 "rows_before": self.rows0[k], "rows_after": rows1,
             }
         self.mail.marker(self.tokens["mail"][1])
@@ -173,16 +176,22 @@ def watched(mail_search: str | None = None) -> Iterator[Watches]:
 
 def expect_mail(request_id: str, recipients: list[str], message_id: str | None = None,
                 refused: list[str] | None = None, subject: str | None = None, body: str | None = None,
-                attachments: list[str] | None = None) -> dict[str, Any]:
+                attachments: list[str] | None = None, sender: str | None = None, reply_to: str | None = None,
+                html: str | None = None) -> dict[str, Any]:
     """refused: recipients the mail server turned away, from its own answer to the send. Mailpit
     keeps the header recipients, so a refused Cc still shows in its copy (docs/reconcile.md).
-    attachments: the SHA-256 of each approved file."""
+    attachments: the SHA-256 of each approved file.
+    When the text was approved, the HTML part and Reply-To were too: none, unless the approval names one."""
     e = {"system": "mail", "recipients": sorted(short_hash(a.lower()) for a in recipients),
          "refused": sorted(short_hash(a.lower()) for a in (refused or []))}
     if subject is not None:
         e["subject"] = short_hash(subject)
     if body is not None:
         e["body"] = short_hash(normal_text(body))
+        e["html"] = html_hash(html)
+        e["reply_to"] = address_hash([reply_to] if reply_to else [])
+    if sender is not None:
+        e["from"] = address_hash([sender])
     if attachments is not None:
         e["attachments"] = ",".join(sorted(attachments))
     if message_id:
@@ -214,7 +223,7 @@ def from_guard(row: dict[str, Any]) -> dict[str, Any] | None:
     if op == "send_invoice":
         mail = (row.get("outcome") or {}).get("mail") or {}
         return expect_mail(row["id"], f["to"] + f["cc"] + f["bcc"], mail.get("message_id"), mail.get("refused"),
-                           f["subject"], f["body"], [f["attachment"]["sha256"]])
+                           f["subject"], f["body"], [f["attachment"]["sha256"]], f["from"], f["reply_to"])
     if op == "update_customer_email":
         return expect_crm_email(row["id"], f["crm_person_id"], f["new_email"], f["current_email"])
     if op == "delete_void_invoices":

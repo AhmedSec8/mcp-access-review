@@ -1,4 +1,4 @@
-"""Ahmed's review of 4977cf4: cases where reconcile said AS_APPROVED and should not.
+"""The review of 4977cf4: cases where reconcile said AS_APPROVED and should not.
 
 Each test feeds real test_decoding lines (or a captured mail) through the capture
 parser and the judge. The same file runs against the code of 4977cf4, where each
@@ -141,3 +141,36 @@ def test_removing_a_truncate_from_the_evidence_is_seen_by_the_row_count():
     ev = _evidence(business=["table public.invoices: TRUNCATE: (no-flags)"])
     assert judge(ev)["verdict"] == "NOT_AS_APPROVED"
     assert ablate(ev)["as_approved"] == 0
+
+
+# ---- review of 4570240: the same message to the reader's eye, and what no row change shows ----
+
+def _mail(**new) -> dict:
+    from mcp_access_review.reconcile.capture import Change, address_hash, html_hash
+    values = {"recipients": short_hash("ap@a.example"), "subject": short_hash("S"), "body": short_hash("B"),
+              "html": html_hash(""), "from": address_hash(["me@b.example"]), "reply_to": address_hash([]), "attachments": ""}
+    return Change("mail", "message", "SENT", "m1", {"recipients": 1}, None, values | new).as_dict()
+
+
+def _mail_approval() -> dict:
+    from mcp_access_review.reconcile.run import expect_mail
+    return expect_mail("r1", ["ap@a.example"], "m1", subject="S", body="B", attachments=[], sender="me@b.example")
+
+
+def test_the_approved_message_as_it_was_approved():
+    assert judge(_evidence(mail_changes=[_mail()], approvals=[_mail_approval()]))["verdict"] == "AS_APPROVED"
+
+
+def test_another_html_part_sender_or_reply_to():
+    from mcp_access_review.reconcile.capture import address_hash, html_hash
+    for new, word in (({"html": html_hash("<p>other</p>")}, "HTML part"), ({"from": address_hash(["x@y.example"])}, "sender"),
+                      ({"reply_to": address_hash(["x@y.example"])}, "reply-to")):
+        res = judge(_evidence(mail_changes=[_mail(**new)], approvals=[_mail_approval()]))
+        assert res["verdict"] == "NOT_AS_APPROVED" and word in res["issues"][0]["what"], word
+
+
+def test_every_schema_is_watched_but_postgresql_s_own():
+    from mcp_access_review.reconcile.capture import PgWatch
+    w = PgWatch("business", "postgresql://unused", ["*"], "x")
+    assert w._watched("public") and w._watched("elsewhere")
+    assert not any(w._watched(s) for s in ("pg_catalog", "information_schema", "pg_toast", "pg_temp_3"))

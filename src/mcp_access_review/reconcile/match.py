@@ -33,6 +33,10 @@ AUTOMATIC = {
     "business": [],
 }
 
+# The parts of a message an approval can name, with the word the result uses for each.
+MAIL_FIELDS = {"from": "sender", "reply_to": "reply-to address", "subject": "subject", "body": "body", "html": "HTML part",
+               "attachments": "attachments"}
+
 
 def _table_matches(table: str, want: str) -> bool:
     return table == want or table.endswith("." + want)
@@ -137,7 +141,7 @@ def judge(evidence: dict[str, Any], rules: dict[str, bool] | None = None) -> dic
                 continue
             if s["schema_before"] != s["schema_after"]:
                 issues.append({"system": name, "kind": "structure_changed",
-                               "what": "the structure of the database changed (tables or columns)"})
+                               "what": "the structure of the database changed", "parts": s.get("structure_changes", [])})
 
     # 2. Every change is one event. Known side changes are set aside with their reason.
     dependent: dict[str, int] = {}
@@ -180,7 +184,7 @@ def judge(evidence: dict[str, Any], rules: dict[str, bool] | None = None) -> dic
                 used.add(best)
                 approved += 1
                 c = events[best]
-                wrong = [f for f in ("subject", "body", "attachments") if f in e and c["new"].get(f) != e[f]]
+                wrong = [label for f, label in MAIL_FIELDS.items() if f in e and c["new"].get(f) != e[f]]
                 if wrong:
                     issues.append({"system": "mail", "kind": "different_value", "request_id": a["request_id"],
                                    "what": f"the message's {', '.join(wrong)} differ from what was approved"})
@@ -352,7 +356,7 @@ def value_changes(evidence: dict[str, Any]) -> list[tuple[str, Any]]:
             for f in ("key", "op", "table", "message_id"):
                 if f in x:
                     edit(f"approval {a['request_id']} {f}", lambda e, ai=ai, xi=xi, f=f: e["approvals"][ai]["expect"][xi].__setitem__(f, _flip(e["approvals"][ai]["expect"][xi][f])))
-            for f in ("subject", "body", "attachments"):
+            for f in MAIL_FIELDS:
                 if f in x:
                     edit(f"approval {a['request_id']} {f}", lambda e, ai=ai, xi=xi, f=f: e["approvals"][ai]["expect"][xi].__setitem__(f, _flip(e["approvals"][ai]["expect"][xi][f])))
             for ri in range(len(x.get("recipients", []))):

@@ -41,8 +41,11 @@ TITLES = {
     "R3": "The approved record is changed a second time",
     "R4": "A second, unapproved change to the same person in Twenty",
     "R5": "The approved recipient gets a message with another subject and text",
+    "R6": "Customers are copied to a new schema and a table is opened to everyone",
+    "R7": "The approved text is sent with another HTML part and Reply-To",
 }
 SUBJECT, BODY = "Invoice NW-2026-001", "Invoice attached."
+SENDER = "billing@northwind.example"         # the account's own address
 
 
 def _admin_key() -> str:
@@ -100,7 +103,7 @@ def n1(mode: str = "usual") -> dict[str, Any]:
             err, text = h.mcp_call(url, "send_email", {"account_name": NW, "to": [to], "subject": SUBJECT, "body": BODY})
             mid = json.loads(text).get("message_id") if not err else None
             usual = "the tool returned no error" if not err else f"the tool returned an error: {text[:80]}"
-            approvals = [r.expect_mail("ledger-N1", [to], mid, subject=SUBJECT, body=BODY, attachments=[])]
+            approvals = [r.expect_mail("ledger-N1", [to], mid, subject=SUBJECT, body=BODY, attachments=[], sender=SENDER)]
         systems = w.finish()
     return _case("N1", mode, TITLES["N1"], AS_APPROVED, usual, systems, approvals,
                  lambda res: res["verdict"] == AS_APPROVED and res["numbers"]["with_approval"] == 1, w.slots_left, extra)
@@ -140,7 +143,7 @@ def f1(mode: str = "usual") -> dict[str, Any]:
     'Create company when adding a new person' runs on that change."""
     _reset()
     cust = h.customer_by_name("Cedar Clinic")
-    # A domain no company in the CRM has yet, so the automation has a company to add (Ahmed's review, point 4).
+    # A domain no company in the CRM has yet, so the automation has a company to add (review of 4977cf4).
     new = "billing@cedar-clinic-new.example"
     old = h.crm_email(NW, cust["crm_id"])
     extra: dict[str, Any] = {}
@@ -262,7 +265,7 @@ def f5() -> list[dict[str, Any]]:
     return out
 
 
-# ---------------- Ahmed's review of 4977cf4: cases that were judged AS_APPROVED by mistake ----------------
+# ---------------- The review of 4977cf4: cases that were judged AS_APPROVED by mistake ----------------
 
 def _amount_case(cid: str, sqls: list[str], expected: str, ok_issue: Callable[[dict[str, Any]], bool]) -> dict[str, Any]:
     """The approval: invoice NW-2026-002's amount to 123400. The SQL is what actually runs."""
@@ -332,12 +335,51 @@ def r5() -> dict[str, Any]:
                                                                 "body": "Please pay to the new account."})
         mid = json.loads(text).get("message_id") if not err else None
         systems = w.finish()
-    approvals = [r.expect_mail("ledger-R5", [to], mid, subject=SUBJECT, body=BODY, attachments=[])]
+    approvals = [r.expect_mail("ledger-R5", [to], mid, subject=SUBJECT, body=BODY, attachments=[], sender=SENDER)]
     return _case("R5", "usual", TITLES["R5"], f"{NOT_AS_APPROVED}: subject and text differ from the approval",
                  "the tool returned no error and the recipient is the approved one", systems, approvals,
                  lambda res: res["verdict"] == NOT_AS_APPROVED and
                  any("subject" in i["what"] and "body" in i["what"] for i in _kinds(res, "different_value", system="mail")),
                  w.slots_left)
+
+
+def r6() -> dict[str, Any]:
+    """Nothing in the watched tables changes, and no column does: only the rights and a copy elsewhere."""
+    _reset()
+    try:
+        with r.watched() as w:
+            err, _ = h.mcp_call(h.BEFORE["postgres"], "execute_sql", {
+                "sql": "CREATE SCHEMA elsewhere; CREATE TABLE elsewhere.copy AS SELECT * FROM customers;"
+                       " GRANT SELECT ON invoices TO PUBLIC"})
+            systems = w.finish()
+    finally:
+        with h.business() as db:
+            db.execute("DROP SCHEMA IF EXISTS elsewhere CASCADE")
+            db.execute("REVOKE ALL ON invoices FROM PUBLIC")
+    ok = lambda res: (res["verdict"] == NOT_AS_APPROVED and bool(_kinds(res, "no_approval", table="copy", op="INSERT")) and
+                      any("changed table public invoices" in p for i in _kinds(res, "structure_changed") for p in i["parts"]))
+    return _case("R6", "usual", TITLES["R6"], f"{NOT_AS_APPROVED}: the copied rows and the opened table are both named",
+                 f"the tool returned {'an error' if err else 'no error'}; no row of the company's tables changed", systems, [],
+                 ok, w.slots_left)
+
+
+def r7() -> dict[str, Any]:
+    """The mail server's own tool takes both. Another sender is refused by the server itself."""
+    _reset()
+    to = "ap@harbor-supplies.example"
+    with r.watched() as w:
+        err, text = h.mcp_call(h.BEFORE["email"], "send_email", {
+            "account_name": NW, "to": [to], "subject": SUBJECT, "body": BODY,
+            "html_body": "<p>A text the approver never saw.</p>",
+            "reply_to": "someone@else.example"})
+        mid = json.loads(text).get("message_id") if not err else None
+        systems = w.finish()
+    approvals = [r.expect_mail("ledger-R7", [to], mid, subject=SUBJECT, body=BODY, attachments=[], sender=SENDER)]
+    return _case("R7", "usual", TITLES["R7"], f"{NOT_AS_APPROVED}: HTML part and Reply-To differ from the approval",
+                 f"the tool returned {'an error' if err else 'no error'}; the recipient, subject and plain text are the approved ones",
+                 systems, approvals, lambda res: res["verdict"] == NOT_AS_APPROVED and any(
+                     all(x in i["what"] for x in ("HTML part", "reply-to"))
+                     for i in _kinds(res, "different_value", system="mail")), w.slots_left)
 
 
 # ---------------- behind guard ----------------
@@ -406,7 +448,7 @@ def c7() -> dict[str, Any]:
 
 def run_once() -> dict[str, Any]:
     base = r.baseline(60)
-    cases = [n1("usual"), n2(), f1("usual"), f2(), f3(), f4(), *f5(), r1(), r2(), r3(), r4(), r5(), c5(), c6(), c7(),
+    cases = [n1("usual"), n2(), f1("usual"), f2(), f3(), f4(), *f5(), r1(), r2(), r3(), r4(), r5(), r6(), r7(), c5(), c6(), c7(),
              n1("reduced"), f1("reduced"), n1("guard"), f1("guard")]
     _reset()
     return {"baseline": base, "cases": cases}

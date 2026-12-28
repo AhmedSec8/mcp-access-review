@@ -34,6 +34,40 @@ PLAIN_COLUMNS = {"id", "status", "createdBySource", "updatedBySource", "createdB
 # A record's name is kept only where it names an automation run, not a customer.
 PLAIN_IF_TABLE = {"workflowRun": {"name"}}
 MARKER_PREFIX = "mar-marker"
+# PostgreSQL's own schemas: never watched.
+SYSTEM_SCHEMAS = ("pg_catalog", "information_schema", "pg_toast")
+
+# Everything about a database's structure that changes what it does or who may use it, as
+# (what, schema or None, name, definition). Row data and statistics are not part of it.
+STRUCTURE = {
+    "schema": """SELECT nspname, NULL, coalesce(nspacl::text, '') || ' owner ' || nspowner::regrole::text FROM pg_namespace""",
+    "table": """SELECT n.nspname, c.relname, concat_ws(' ', c.relkind::text, c.relacl::text, 'owner', c.relowner::regrole::text,
+                 'rls', c.relrowsecurity, c.relforcerowsecurity, c.reloptions::text)
+                 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.relkind IN ('r', 'p', 'v', 'm', 'f', 'S')""",
+    "column": """SELECT n.nspname, c.relname || '.' || a.attname, concat_ws(' ', format_type(a.atttypid, a.atttypmod), a.attnotnull,
+                 a.attidentity::text, a.attgenerated::text, a.attacl::text, pg_get_expr(d.adbin, d.adrelid))
+                 FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid JOIN pg_namespace n ON n.oid = c.relnamespace
+                 LEFT JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum
+                 WHERE a.attnum > 0 AND NOT a.attisdropped AND c.relkind IN ('r', 'p', 'v', 'm', 'f')""",
+    "constraint": """SELECT n.nspname, k.conrelid::regclass::text || '.' || k.conname, pg_get_constraintdef(k.oid) || ' ' || k.convalidated
+                 FROM pg_constraint k JOIN pg_namespace n ON n.oid = k.connamespace""",
+    "index": """SELECT n.nspname, c.relname, pg_get_indexdef(c.oid) || ' valid ' || i.indisvalid FROM pg_index i
+                 JOIN pg_class c ON c.oid = i.indexrelid JOIN pg_namespace n ON n.oid = c.relnamespace""",
+    "trigger": """SELECT n.nspname, c.relname || '.' || t.tgname, pg_get_triggerdef(t.oid) || ' enabled ' || t.tgenabled::text
+                 FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace
+                 WHERE NOT t.tgisinternal""",
+    "function": """SELECT n.nspname, p.oid::regprocedure::text, concat_ws(' ', p.proacl::text, 'owner', p.proowner::regrole::text,
+                 CASE WHEN p.prokind IN ('f', 'p') THEN pg_get_functiondef(p.oid) END)
+                 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace""",
+    "view": """SELECT schemaname, viewname, definition FROM pg_views""",
+    "policy": """SELECT schemaname, tablename || '.' || policyname, concat_ws(' ', permissive, roles::text, cmd, qual, with_check)
+                 FROM pg_policies""",
+    "rule": """SELECT schemaname, tablename || '.' || rulename, definition FROM pg_rules""",
+    "role": """SELECT NULL, r.rolname, concat_ws(' ', r.rolsuper, r.rolcreaterole, r.rolcreatedb, r.rolcanlogin, r.rolreplication,
+                 r.rolbypassrls, r.rolinherit, (SELECT string_agg(m.roleid::regrole::text, ',' ORDER BY m.roleid::regrole::text)
+                 FROM pg_auth_members m WHERE m.member = r.oid))
+                 FROM pg_roles r""",
+}
 # A column: name[type]:value. A type can be an array ("text[]") or a type in a schema ("ws.\"enum\"").
 _COL = re.compile(r'("(?:[^"]|"")+"|[A-Za-z_][A-Za-z0-9_]*)\[((?:[^\[\]]|\[\])+)\]:(\'(?:[^\']|\'\')*\'|\S+)')
 _HEAD = re.compile(r'^table ("(?:[^"]|"")+"|[^.]+)\.("(?:[^"]|"")+"|[^:]+): (INSERT|UPDATE|DELETE|TRUNCATE):\s?(.*)$', re.S)
@@ -165,7 +199,7 @@ class PgWatch:
     def __init__(self, system: str, url: str, schemas: list[str], label: str) -> None:
         self.system = system
         self.url = url
-        self.schemas = schemas          # names, or a prefix ending in '*'
+        self.schemas = schemas          # names, a prefix ending in '*', or '*' alone for every schema
         self.label = label
         self.slot = f"mar_{system}_{secrets.token_hex(4)}"
         self.started = False
@@ -174,6 +208,8 @@ class PgWatch:
         return psycopg.connect(self.url, autocommit=True)
 
     def _watched(self, schema: str) -> bool:
+        if schema in SYSTEM_SCHEMAS or schema.startswith(("pg_temp_", "pg_toast_temp_")):
+            return False
         return any(schema.startswith(s[:-1]) if s.endswith("*") else schema == s for s in self.schemas)
 
     def full_identity(self) -> int:
@@ -199,14 +235,20 @@ class PgWatch:
         with self._conn() as c:
             c.execute("SELECT pg_logical_emit_message(true, %s, %s)", (MARKER_PREFIX, token))
 
-    def schema_fingerprint(self) -> str:
+    def structure(self) -> dict[str, str]:
+        """The structure of the watched schemas, and the database's roles, as "what schema name" -> hash.
+        Read from PostgreSQL's catalog, because the change stream shows none of it."""
+        out: dict[str, str] = {}
         with self._conn() as c:
-            rows = c.execute(
-                "SELECT table_schema, table_name, column_name, data_type, is_nullable FROM information_schema.columns"
-                " WHERE table_schema NOT IN ('pg_catalog', 'information_schema') ORDER BY 1, 2, 3"
-            ).fetchall()
-        watched = [r for r in rows if self._watched(r[0])]
-        return hashlib.sha256(repr(watched).encode()).hexdigest()
+            c.execute("SET search_path = pg_catalog")     # names come out with their schema
+            for what, sql in STRUCTURE.items():
+                for schema, name, definition in c.execute(sql).fetchall():
+                    if schema is None or self._watched(schema):
+                        out[" ".join(x for x in (what, schema, name) if x)] = short_hash(definition)
+        return out
+
+    def schema_fingerprint(self) -> str:
+        return fingerprint(self.structure())
 
     def row_counts(self) -> dict[str, int]:
         """The number of rows in each watched table, counted with count(*). A second count that
@@ -321,6 +363,9 @@ class MailWatch:
                                       {"recipients": len(set(to + cc + bcc)), "attachments": len(files)}, None,
                                       {"recipients": ",".join(sorted(short_hash(a) for a in set(to + cc + bcc))),
                                        "subject": short_hash(subject), "body": short_hash(normal_text(detail.get("Text", ""))),
+                                       "html": html_hash(detail.get("HTML")),
+                                       "from": address_hash([detail.get("From") or {}]),
+                                       "reply_to": address_hash(detail.get("ReplyTo") or []),
                                        "attachments": ",".join(sorted(files))}))
         return {"markers": markers, "changes": changes, "unparsed": 0}
 
@@ -331,6 +376,28 @@ class MailWatch:
 def normal_text(text: str) -> str:
     """Mail body text with line endings and trailing spaces made uniform."""
     return "\n".join(line.rstrip() for line in str(text).replace("\r\n", "\n").split("\n")).strip()
+
+
+def fingerprint(structure: dict[str, str]) -> str:
+    return hashlib.sha256(repr(sorted(structure.items())).encode()).hexdigest()
+
+
+def structure_changes(before: dict[str, str], after: dict[str, str], limit: int = 8) -> list[str]:
+    """What changed in the structure, by name: "added trigger public invoices.x"."""
+    out = ([f"added {k}" for k in sorted(set(after) - set(before))] + [f"removed {k}" for k in sorted(set(before) - set(after))]
+           + [f"changed {k}" for k in sorted(set(before) & set(after)) if before[k] != after[k]])
+    return out[:limit] + ([f"and {len(out) - limit} more"] if len(out) > limit else [])
+
+
+def html_hash(text: str | None) -> str:
+    """The HTML part of a message; empty when it has none. Most mail programs show this part, not the plain text."""
+    return short_hash(normal_text(text)) if (text or "").strip() else ""
+
+
+def address_hash(addresses: list[Any]) -> str:
+    """Addresses (plain, or as Mailpit gives them) as sorted hashes; empty when there are none."""
+    plain = [(a.get("Address") if isinstance(a, dict) else a) or "" for a in addresses]
+    return ",".join(sorted(short_hash(a.strip().lower()) for a in plain if a.strip()))
 
 
 def new_token() -> str:

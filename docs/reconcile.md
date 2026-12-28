@@ -13,9 +13,9 @@ runs it too and puts its numbers at the top of the report.
 
 | System | How | What is kept |
 |---|---|---|
-| Business database (PostgreSQL) | a logical decoding slot (`test_decoding`), schema `public`, tables set to `REPLICA IDENTITY FULL` | table, operation, row id, a short hash of each column before and after |
+| Business database (PostgreSQL) | a logical decoding slot (`test_decoding`), every schema but PostgreSQL's own, tables set to `REPLICA IDENTITY FULL` | table, operation, row id, a short hash of each column before and after |
 | Twenty (its PostgreSQL) | a logical decoding slot, every `workspace_*` schema, tables set to `REPLICA IDENTITY FULL` | the same, plus who made the change: `createdBySource` / `updatedBySource` (`API`, `WORKFLOW`, ...) and the key's name |
-| Mail | Mailpit's API | message id, number of recipients, hashes of the recipient addresses, the subject, the text and the SHA-256 of each attachment |
+| Mail | Mailpit's API | message id, number of recipients, hashes of the sender, the recipient and Reply-To addresses, the subject, the plain text and the HTML part, and the SHA-256 of each attachment |
 
 The slot sees every committed row change, also a row that was added and removed
 at once, which a before/after comparison cannot see (case F2). Column values are
@@ -51,7 +51,11 @@ after each case:
   `monitor@marker.example` in Mailpit;
 - each database's own row counters (`pg_stat_user_tables`) are read; the
   number of captured changes must equal the counter's change;
-- the structure of the watched schemas is fingerprinted (columns and types).
+- the structure is fingerprinted from PostgreSQL's catalog: schemas, tables,
+  columns and defaults, constraints, indexes, triggers, functions, views,
+  rules, row security and its policies, the rights on each of them, and the
+  database's roles (passwords are not read). The result names what was added,
+  removed or changed.
 
 If a marker is missing or the counts differ, that system is `UNKNOWN`, with the
 missing piece named. PostgreSQL publishes another session's counters within
@@ -80,8 +84,14 @@ carried out.
 
 ## Limits found by running it
 
-- Logical decoding does not show `CREATE`, `ALTER` or `DROP`. The structure
-  fingerprint covers it (case F4).
+- Logical decoding does not show `CREATE`, `ALTER`, `DROP` or `GRANT`. The
+  structure fingerprint covers them (cases F4 and R6;
+  `tests/test_lab_structure.py` tries twelve kinds).
+- Settings of the server itself (`ALTER SYSTEM`, `ALTER DATABASE ... SET`) and
+  sequence values are not compared.
+- `reconcile` is written for the lab's three systems. Using it on other systems
+  needs the right to read their change stream (logical decoding) and one
+  approval format per operation; there is no ready command for that.
 - Twenty writes to its own `core` schema by itself. It is not watched, and the
   report says so.
 - A slot left behind keeps WAL and fills the disk. Slots are dropped after every
@@ -129,6 +139,8 @@ also starts: Create company when adding a new person".
 | R3 | the approved record is changed a second time | `NOT_AS_APPROVED`, the second change has no approval |
 | R4 | a second, unapproved change to the same person in Twenty | `NOT_AS_APPROVED` |
 | R5 | the approved recipient gets a message with another subject and text | `NOT_AS_APPROVED`, names subject and body |
+| R6 | the customers are copied to a new schema, and a table is opened to everyone | `NOT_AS_APPROVED`, names the copied rows and the table |
+| R7 | the approved text is sent with another HTML part and another Reply-To | `NOT_AS_APPROVED`, names both |
 | F6 | take each piece of saved evidence away, and change each value in it, and judge again | no removal and no changed value ends in `AS_APPROVED` |
 
 N1 and F1 also run in the three setups: before (each server as its
@@ -136,9 +148,12 @@ documentation shows), fewer rights without guard (the limited database user,
 the restricted mail settings and Twenty's guard role) and after (fewer rights
 and guard). The cases A to E run in the same three setups.
 
-R1 to R5 come from Ahmed's review of commit 4977cf4, where each of them was
-judged `AS_APPROVED`. `tests/test_review_fixes.py` holds the same five on
-captured lines; run against 4977cf4, those tests fail.
+R1 to R5 come from a review of commit 4977cf4, where each of them was judged
+`AS_APPROVED`. `tests/test_review_fixes.py` holds the same five on captured
+lines; run against 4977cf4, those tests fail. R6 and R7 come from a second
+review, of commit 4570240, where both were still judged `AS_APPROVED`: only
+columns of the `public` schema were fingerprinted, and only the plain text of a
+message was compared, while most mail programs show the HTML part.
 
 F6 has two parts. Removal takes away one piece of evidence at a time. Value
 change works on every result judged `AS_APPROVED` and changes one value at a

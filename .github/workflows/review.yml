@@ -66,10 +66,10 @@ jobs:
             echo "quick run: one run, no protection switched off"
             uv run --frozen mcp-access-review demo --repeat 1 --no-mutation --keep-lab --out mar-results
           fi
-      - name: Claim race with the lock switched off (needs the lab)
+      - name: Tests that need the lab (claim race with the lock off, structure fingerprint)
         env:
           MAR_LAB_REQUIRED: "1"
-        run: uv run --frozen pytest -q tests/test_lab_claim_race.py
+        run: uv run --frozen pytest -q tests/test_lab_claim_race.py tests/test_lab_structure.py
       - name: Review a project this tool was not written for
         run: uv run --frozen mcp-access-review inventory --config examples/other/mar.toml --out mar-results/other-inventory.json
       - name: Keep the results
