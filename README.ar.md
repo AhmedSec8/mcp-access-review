@@ -38,7 +38,7 @@ uvx --from git+https://github.com/AhmedSec8/mcp-access-review mcp-access-review 
 
 ## النتائج
 
-من التشغيل الكامل على GitHub رقم [52220712990](https://github.com/AhmedSec8/mcp-access-review/actions/runs/52220712990) على النسخة `44e27fe`، وهو ثلاث مرات يجب أن تعطي الأحكام نفسها. الملفات في [`docs/evidence/demo`](docs/evidence/demo)، والتقرير [بالعربية](docs/evidence/demo/report.ar.html) و[بالإنجليزية](docs/evidence/demo/report.en.html).
+من التشغيل الكامل على GitHub رقم [52275495104](https://github.com/AhmedSec8/mcp-access-review/actions/runs/52275495104) على النسخة `eb282b0`، وهو ثلاث مرات يجب أن تعطي الأحكام نفسها. الملفات في [`docs/evidence/demo`](docs/evidence/demo)، والتقرير [بالعربية](docs/evidence/demo/report.ar.html) و[بالإنجليزية](docs/evidence/demo/report.en.html).
 
 | | |
 |---|---|
