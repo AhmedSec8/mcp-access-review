@@ -95,3 +95,16 @@ def test_a_server_that_lists_nothing_any_more_is_noticed():
 
 def test_every_reason_has_its_arabic():
     assert set(WHY_NOT) == set(WHY_NOT_AR)
+
+
+def test_a_lab_that_does_not_start_is_told_in_words(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]):
+    docker = tmp_path / "docker"
+    docker.write_text('#!/bin/sh\n[ "$1" = info ] && exit 0\necho "port is already allocated" >&2\nexit 1\n')
+    docker.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tmp_path}:/usr/bin:/bin")
+    monkeypatch.setenv("MAR_HOME", str(tmp_path / "home"))
+    assert cli.main(["demo", "--out", str(tmp_path / "out")]) == 2
+    told = capfd.readouterr().err
+    assert "port is already allocated" in told
+    assert "error: Docker could not build or start the lab" in told
+    assert "Traceback" not in told

@@ -91,7 +91,14 @@ def require_docker() -> None:
 def up() -> None:
     require_docker()
     ensure_env()
-    compose("up", "-d", "--build", "--wait")
+    try:
+        compose("up", "-d", "--build", "--wait")
+    except subprocess.CalledProcessError as e:
+        raise LabError(
+            "Docker could not build or start the lab; its own message is above. Usual reasons: no network, a port in use, too little "
+            "memory or disk. Behind a proxy that re-signs TLS, set EXTRA_CA_FILE to its certificate file. "
+            "`mcp-access-review lab down` removes what was started."
+        ) from e
 
 
 def restart_guards(disable: str = "") -> None:
