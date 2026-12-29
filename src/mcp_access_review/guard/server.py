@@ -46,7 +46,7 @@ def _answer(payload: Any) -> str:
 
 
 def build_server(guard: Guard) -> MCPServer:
-    mcp = MCPServer(name="mcp-access-review-guard", version="0.1.0", instructions=INSTRUCTIONS)
+    mcp = MCPServer(name="mcp-access-review-guard", version="0.1.1", instructions=INSTRUCTIONS)
 
     async def run(ctx: Context, fn) -> str:
         try:

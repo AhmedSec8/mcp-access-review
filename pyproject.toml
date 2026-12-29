@@ -1,6 +1,6 @@
 [project]
 name = "mcp-access-review"
-version = "0.1.0"
+version = "0.1.1"
 description = "Did your AI assistant do only what an employee approved? Checks every change in PostgreSQL, a CRM and mail against the approvals, and guards sensitive MCP actions."
 readme = "README.md"
 license = "MIT"
