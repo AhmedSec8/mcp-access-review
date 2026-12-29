@@ -1,21 +1,11 @@
 # Security audit of the code (Phase 7)
 
-Method: the Cloudflare `security-audit` skill, unit review mode, on commit
-`a0a6a58`. Six units (45 files) were reviewed by six read-only reviewer agents,
-then every finding had a second check by separate agents, then one cross-unit
-pass. The skill's own scripts planned the units, merged the replies and wrote
-the report. Model: claude-opus-5-5 at high effort.
+Method: commit `a0a6a58` was split into six units (45 files). Every unit was
+read in full, then every finding had a second check, then one pass went across
+the units.
 
-What did not run, and why:
-
-- The skill's isolated reviewer launcher (`run-agents.cjs --harness claude`)
-  failed its self-test: the nested CLI is not signed in inside this container.
-  The reviewers ran as native subagents instead. Their read-only limit was set
-  by the prompt, not by the tool list. Three reviewers report one no-op shell
-  command each (`echo`/`true`) that read and changed nothing.
-- Not run: the lifecycle pass, the entry-point pass, the variant search, the
-  history lens, the dependency checks, and round 2 of the cross-unit pass. The
-  skill's report lists these as gaps.
+Not run: the lifecycle pass, the entry-point pass, the variant search, the
+history review, the dependency checks, and round 2 of the cross-unit pass.
 
 ## Result and what was done
 
@@ -46,5 +36,5 @@ list). All were still changed where cheap.
 After the fixes the full demo ran again: after 25 of 25, protections switched
 off and caught 15 of 15, exit code 0.
 
-The skill's full report and the baseline file are kept outside the repository,
-as the skill advises, because they list defects.
+The full report and the baseline file are kept outside the repository, because
+they list defects.

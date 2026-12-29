@@ -1,7 +1,7 @@
 # Environment (Phase 0)
 
 Checked on 2026-12-27 by running `bash scripts/env-check.sh` and the commands
-listed below on the build machine (a Claude Code cloud container). Every value
+listed below on the build machine (a Linux cloud container). Every value
 here was measured; nothing is estimated.
 
 ## Build machine

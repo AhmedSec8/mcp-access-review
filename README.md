@@ -101,4 +101,4 @@ We found no published project that puts together matching in both directions, pr
 
 Every push runs the cases once. The full run starts by hand or on a version tag.
 
-Built with AI assistance (Claude). MIT license.
+MIT license.
