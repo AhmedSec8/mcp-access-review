@@ -1,10 +1,17 @@
-# Only for building behind an HTTPS proxy that re-signs TLS.
+# Only behind an HTTPS proxy that re-signs TLS.
 # `lab up` adds this file when EXTRA_CA_FILE is set. CI does not use it.
+# The image builds get the certificate as a secret. Twenty gets it to read, because
+# its automation downloads an npm package while the lab runs (case F1).
 x-proxy-build: &proxy-build
   network: host
   args: { HTTPS_PROXY: "${HTTPS_PROXY:-}" }
   secrets: [extra_ca]
+x-twenty-ca: &twenty-ca
+  environment: { NODE_EXTRA_CA_CERTS: /etc/ssl/extra-ca.crt }
+  volumes: ["${EXTRA_CA_FILE}:/etc/ssl/extra-ca.crt:ro"]
 services:
+  twenty-server: *twenty-ca
+  twenty-worker: *twenty-ca
   mcp-postgres:
     build: *proxy-build
   mcp-email:

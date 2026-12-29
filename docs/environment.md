@@ -49,8 +49,9 @@ Result of `scripts/env-check.sh`: `full local stack can run here`.
   was created and made private; every phase was pushed there after it passed.
 - The internet goes through a proxy that re-signs TLS. Image builds get its
   certificate as a build secret (`compose.proxy.yaml`, used only when
-  `EXTRA_CA_FILE` is set). The running containers have no internet here, so
-  Twenty's workflow code cannot download its npm package and case F1 is
-  reported as not run on this machine; it runs on GitHub Actions (D-013).
+  `EXTRA_CA_FILE` is set). Twenty's containers get it to read while the lab
+  runs, so that its workflow code can download its npm package. Up to version
+  0.1.2 they did not, and case F1 was reported as not run on such a machine
+  (D-013).
 - GitHub Actions artifacts cannot be downloaded from this machine (their
   storage host is blocked), so CI numbers are read from the job logs.

@@ -107,11 +107,14 @@ matter only if the key leaves guard.
 
 `LOGIC_FUNCTION_TYPE=LOCAL` on the Twenty server and worker, so that the
 built-in automation can really add a company (case F1). Its first step installs
-an npm package, so F1 needs internet from the Twenty worker. On GitHub Actions
-the containers have it. On the build machine of this project the internet goes
-through a proxy that re-signs TLS, and relaying that proxy into the worker was
-not allowed, so there the run fails and F1 is reported as "not run here" with
-the reason, not as a pass.
+an npm package, so F1 needs the npm registry from the Twenty worker. On GitHub
+Actions the containers have it. Behind a proxy that re-signs TLS the worker
+reaches the registry but does not trust the certificate it is shown, so
+`compose.proxy.yaml` gives Twenty the file named in `EXTRA_CA_FILE` to read, and
+F1 runs there too. TLS is checked in every setup. If the download still fails,
+F1 is reported as "not run here", not as a pass, with the reason: the lab asks
+the registry from inside the worker and says whether the certificate or the
+network is in the way.
 
 ## D-014 Counting changes independently (addendum, Phase 3)
 

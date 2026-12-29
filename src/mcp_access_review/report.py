@@ -437,6 +437,19 @@ RTITLE_AR = {
     "R6": "نسخ العملاء إلى مخطط جديد وفتح جدول للجميع",
     "R7": "إرسال النص الموافق عليه مع جزء HTML مختلف وعنوان رد مختلف",
 }
+_FAILED = "the automation started and failed in this environment, so it added nothing; "
+_FAILED_AR = "بدأت الأتمتة وفشلت في هذه البيئة، فلم تضف شيئًا. "
+# Why a case did not run, as reconcile/cases.py writes it.
+NOTE_AR = {
+    _FAILED + "the Twenty worker reaches the npm registry but does not trust its certificate, as behind a proxy that "
+              "re-signs TLS: set EXTRA_CA_FILE to the proxy's certificate file and start the lab again":
+        _FAILED_AR + "عامل Twenty يصل إلى سجل npm لكنه لا يثق بشهادته، وهذا ما يحدث خلف بروكسي يعيد توقيع الشهادات. "
+                     "ضع مسار ملف شهادة البروكسي في EXTRA_CA_FILE ثم شغّل المختبر من جديد",
+    _FAILED + "its first step downloads an npm package, and the Twenty worker cannot reach the npm registry":
+        _FAILED_AR + "خطوتها الأولى تنزّل حزمة npm، وعامل Twenty لا يستطيع الوصول إلى سجل npm",
+    _FAILED + "the npm registry answers the Twenty worker, so the reason is another one: see `docker logs mar-lab-twenty-worker-1`":
+        _FAILED_AR + "سجل npm يجيب عامل Twenty، فالسبب شيء آخر. انظر `docker logs mar-lab-twenty-worker-1`",
+}
 # Sentences that reconcile/run.py writes into the evidence, in Arabic for the Arabic report.
 REASONS_AR = {
     "Twenty logs every change to a record in the record's timeline": "يسجّل Twenty كل تغيير على السجل في خطه الزمني",
@@ -572,7 +585,7 @@ def _reconcile_html(rep: dict[str, Any], lang: str) -> tuple[str, str]:
         f'<td><span class="{"pass" if c["verdict"] == "pass" else "fail" if c["verdict"] == "fail" else "not_applicable"}">'
         f'{esc(t.get(c["verdict"], rl["notrun"]) if c["verdict"] != "not_run" else rl["notrun"])}</span>'
         f'{(" <small>(" + esc(rl["warns"]) + ")</small>") if c.get("approval_page_warns") else ""}'
-        f'{(" <small>" + esc(c["note"]) + "</small>") if c["note"] else ""}</td></tr>'
+        f'{(" <small>" + esc(NOTE_AR.get(c["note"], c["note"]) if lang == "ar" else c["note"]) + "</small>") if c["note"] else ""}</td></tr>'
         for c in rc["cases"])
     side: dict[str, int] = {}
     for c in rc["cases"]:

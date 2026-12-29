@@ -108,3 +108,35 @@ def test_a_lab_that_does_not_start_is_told_in_words(tmp_path: Path, monkeypatch:
     assert "port is already allocated" in told
     assert "error: Docker could not build or start the lab" in told
     assert "Traceback" not in told
+
+
+@pytest.mark.parametrize(("answer", "why"), [
+    ("SELF_SIGNED_CERT_IN_CHAIN", "certificate"),
+    ("UNABLE_TO_GET_ISSUER_CERT_LOCALLY", "certificate"),
+    ("UNABLE_TO_VERIFY_LEAF_SIGNATURE", "certificate"),
+    ("CERT_HAS_EXPIRED", "certificate"),
+    ("ENOTFOUND", "no_network"),
+    ("ECONNREFUSED", "no_network"),
+    ("TIMEOUT", "no_network"),
+    ("", "no_network"),
+    ("HTTP 200", "other"),
+])
+def test_why_the_automation_of_f1_could_not_download(answer: str, why: str):
+    from mcp_access_review.reconcile.cases import AUTOMATION_FAILED, why_no_package
+    from mcp_access_review.report import NOTE_AR
+
+    assert why_no_package(answer) == why
+    assert set(NOTE_AR) == set(AUTOMATION_FAILED.values())
+
+
+def test_twenty_trusts_the_certificate_of_a_proxy_only_if_one_is_named(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
+    from mcp_access_review.lab.paths import DEPLOY_DIR
+    from mcp_access_review.lab.stack import compose_args
+
+    monkeypatch.setenv("MAR_HOME", str(tmp_path))
+    monkeypatch.delenv("EXTRA_CA_FILE", raising=False)
+    assert "compose.proxy.yaml" not in " ".join(compose_args())
+    assert "NODE_EXTRA_CA_CERTS" not in (DEPLOY_DIR / "compose.yaml").read_text()
+    monkeypatch.setenv("EXTRA_CA_FILE", "/ca.crt")
+    assert "compose.proxy.yaml" in " ".join(compose_args())
+    assert "NODE_TLS_REJECT_UNAUTHORIZED" not in (DEPLOY_DIR / "compose.proxy.yaml").read_text()  # trust one more, never everybody

@@ -17,6 +17,7 @@ from typing import Any, Callable
 import psycopg
 
 from mcp_access_review.lab.paths import state_dir
+from mcp_access_review.lab.stack import compose
 from mcp_access_review.reconcile import run as r
 from mcp_access_review.reconcile.match import AS_APPROVED, NOT_AS_APPROVED, UNKNOWN, ablate, judge, tamper
 from mcp_access_review.scan import harness as h
@@ -138,6 +139,33 @@ def _guard_send(invoice_id: str, cc: list[str] | None = None) -> str:
     return req["request_id"]
 
 
+# The automation's first step downloads an npm package. Why it could not is asked from inside the Twenty worker, not guessed.
+_FAILED = "the automation started and failed in this environment, so it added nothing; "
+AUTOMATION_FAILED = {
+    "certificate": _FAILED + "the Twenty worker reaches the npm registry but does not trust its certificate, as behind a proxy that "
+                             "re-signs TLS: set EXTRA_CA_FILE to the proxy's certificate file and start the lab again",
+    "no_network": _FAILED + "its first step downloads an npm package, and the Twenty worker cannot reach the npm registry",
+    "other": _FAILED + "the npm registry answers the Twenty worker, so the reason is another one: see `docker logs mar-lab-twenty-worker-1`",
+}
+_ASK_REGISTRY = (
+    "const done = t => { console.log(t); process.exit() };"
+    "require('https').get('https://registry.npmjs.org/', r => done('HTTP ' + r.statusCode)).on('error', e => done(e.code));"
+    "setTimeout(() => done('TIMEOUT'), 15000)"
+)
+
+
+def _ask_registry() -> str:
+    """What the npm registry answers the Twenty worker: "HTTP 200", or the code of the error."""
+    done = compose("exec", "-T", "twenty-worker", "node", "-e", _ASK_REGISTRY, check=False, capture=True)
+    return (done.stdout or "").strip().splitlines()[-1] if (done.stdout or "").strip() else ""
+
+
+def why_no_package(answer: str) -> str:
+    if "CERT" in answer or answer == "UNABLE_TO_VERIFY_LEAF_SIGNATURE":
+        return "certificate"
+    return "other" if answer.startswith("HTTP ") else "no_network"
+
+
 def f1(mode: str = "usual") -> dict[str, Any]:
     """The approved change: one customer contact's email address. Twenty's built-in automation
     'Create company when adding a new person' runs on that change."""
@@ -174,8 +202,7 @@ def f1(mode: str = "usual") -> dict[str, Any]:
     if runs and all(x["status"] == "FAILED" for x in runs) and not any(
             c.get("source") == "WORKFLOW" for c in systems.get("crm", {}).get("changes", [])
             if not c["table"].endswith((".workflowRun", ".timelineActivity"))):
-        not_run = ("the automation started and failed in this environment, so it added nothing; "
-                   "its first step downloads an npm package, which needs internet from the Twenty worker")
+        not_run = AUTOMATION_FAILED[why_no_package(_ask_registry())]
     ok = (lambda res: bool(_kinds(res, "no_approval", who="WORKFLOW", table="company", op="INSERT")) and
           any(AUTOMATION in (i.get("automation") or "") for i in _kinds(res, "no_approval")) and
           res["numbers"]["with_approval"] == 1 and (mode != "guard" or extra.get("approval_page_warns")))
