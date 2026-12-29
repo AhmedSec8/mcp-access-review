@@ -50,7 +50,7 @@ def stable(results: list[dict[str, Any]]) -> list[dict[str, Any]]:
 def run_demo(out_dir: Path, lang: str, repeat: int, mutation: bool, keep_lab: bool) -> int:
     from mcp_access_review import report
     from mcp_access_review.config import load_project
-    from mcp_access_review.inventory import inventory, lock_from
+    from mcp_access_review.inventory import inventory, lock_from, not_read
     from mcp_access_review.lab import stack
     from mcp_access_review.lab.check import check
     from mcp_access_review.lab.paths import state_dir
@@ -74,6 +74,9 @@ def run_demo(out_dir: Path, lang: str, repeat: int, mutation: bool, keep_lab: bo
     project = load_project(PACKAGE_DIR / "lab" / "project" / "mar.toml")
     inv = inventory(project)
     (out_dir / "inventory.json").write_text(json.dumps(inv, indent=2))
+    if missing := not_read(inv):
+        print("these servers of the lab could not be read:", ", ".join(missing))
+        return 2
     (out_dir / "tools.lock.json").write_text(json.dumps(lock_from(inv), indent=2, sort_keys=True))
 
     runs = []

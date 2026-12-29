@@ -714,12 +714,24 @@ REVIEW = {
            "unreviewed": "Tools nobody has reviewed yet: {n}. Write what each one does in classification.toml.",
            "mismatch": "What tools say about themselves vs. what they do", "changed": "Changed since the review",
            "new": "New", "chg": "Changed", "removed": "Removed", "nolock": "No reviewed list yet: run with --write-lock after the review.",
-           "generated": "Generated {d}."},
+           "generated": "Generated {d}.", "none": "Nothing.",
+           "missing": "Not read: {s}. This report says nothing about them."},
     "ar": {"title": "مراجعة صلاحيات MCP: أدوات {p}", "tools": "الأدوات", "server": "الخادم", "effects": "حسب الأثر",
            "unreviewed": "أدوات لم يراجعها أحد بعد: {n}. اكتب ما تفعله كل أداة في classification.toml.",
            "mismatch": "ما تقوله الأدوات عن نفسها مقابل ما تفعله", "changed": "ما تغيّر منذ المراجعة",
            "new": "جديدة", "chg": "متغيرة", "removed": "محذوفة", "nolock": "لا توجد قائمة مراجعة بعد: شغّل مع --write-lock بعد المراجعة.",
-           "generated": "أُنشئ في {d}."},
+           "generated": "أُنشئ في {d}.", "none": "لا شيء.",
+           "missing": "لم تُقرأ هذه الخوادم: {s}. هذا التقرير لا يقول عنها شيئًا."},
+}
+
+WHY_NOT_AR = {
+    "not_found": "لم يُعثر على الأمر الذي يشغّله",
+    "not_allowed": "لا توجد صلاحية لتشغيل أمره",
+    "ended": "توقف البرنامج قبل أن يجيب",
+    "nothing_there": "لا شيء يجيب على عنوانه",
+    "refused": "أجاب بخطأ. راجع العنوان ورمز الدخول",
+    "too_slow": "لم يجب في الوقت المحدد",
+    "other": "تعذّر الاتصال به أو قراءة أدواته",
 }
 
 
@@ -730,11 +742,13 @@ def write_review(out_dir: Path, inv: dict[str, Any], diff: dict[str, list[str]] 
     for lg in (["en", "ar"] if lang == "both" else [lang]):
         t = REVIEW[lg]
         rows = "".join(f"<tr><td>{esc(n)}</td><td>{s.get('tools', '-')}</td>"
-                       f"<td>{esc(s.get('error') or _effects(s.get('by_effect', {}), lg))}</td></tr>"
+                       f"<td>{esc((WHY_NOT_AR.get(s.get('why', '')) if lg == 'ar' else None) or s.get('error') or _effects(s.get('by_effect', {}), lg))}</td></tr>"
                        for n, s in inv["servers"].items())
         mism = "".join(f"<tr><td>{esc(m['server'])}.{esc(m['tool'])}</td><td>{esc('; '.join(_mismatch(i, lg) for i in m['issues'] if i != 'no annotations'))}</td></tr>"
                        for m in inv["mismatches"])
         unrev = sum(1 for x in inv["tools"] if x["effect"] == "unreviewed")
+        missing = [n for n, s in inv["servers"].items() if "error" in s]
+        warning = f'<p class="answer">{esc(t["missing"].format(s=("، " if lg == "ar" else ", ").join(missing)))}</p>' if missing else ""
         if diff is None:
             ch = f"<p>{esc(t['nolock'])}</p>"
         else:
@@ -745,9 +759,9 @@ def write_review(out_dir: Path, inv: dict[str, Any], diff: dict[str, list[str]] 
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>{esc(t['title'].format(p=inv['project']))}</title>
 <style>{CSS}</style></head><body><main>
 <h1>{esc(t['title'].format(p=inv['project']))}</h1>
-<p class="answer">{esc(t['unreviewed'].format(n=unrev))}</p>
+{warning}<p class="answer">{esc(t['unreviewed'].format(n=unrev))}</p>
 <h2>{esc(t['tools'])}</h2><table><tr><th>{esc(t['server'])}</th><th>{esc(t['tools'])}</th><th>{esc(t['effects'])}</th></tr>{rows}</table>
-<h2>{esc(t['mismatch'])}</h2><table>{mism}</table>
+<h2>{esc(t['mismatch'])}</h2>{f"<table>{mism}</table>" if mism else f"<p>{esc(t['none'])}</p>"}
 <h2>{esc(t['changed'])}</h2>{ch}
 <p><small>{esc(t['generated'].format(d=datetime.now(UTC).isoformat(timespec='seconds')))}</small></p>
 </main></body></html>

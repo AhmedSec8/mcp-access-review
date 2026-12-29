@@ -73,7 +73,7 @@ uvx --from git+https://github.com/AhmedSec8/mcp-access-review mcp-access-review 
 uvx --from git+https://github.com/AhmedSec8/mcp-access-review mcp-access-review run   # later: what changed since
 ```
 
-`init` never copies a secret; it writes `${NAME}` in its place. `run` lists the tools, compares what each one says about itself with what you wrote, and shows tools that are new or changed. It refuses a server on another machine unless `mar.toml` says `i_own_this_test_instance = true`. [`examples/other`](examples/other) reviews another server this way.
+`init` never copies a secret; it writes `${NAME}` in its place. `run` lists the tools, compares what each one says about itself with what you wrote, and shows tools that are new or changed. It ends with 0 if nothing is open, 1 if a tool is new, changed or not reviewed, and 2 if a server could not be read, so it can run in CI. It refuses a server on another machine unless `mar.toml` says `i_own_this_test_instance = true`. [`examples/other`](examples/other) reviews another server this way.
 
 ## What it does not do
 

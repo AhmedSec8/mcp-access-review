@@ -80,7 +80,7 @@ def main(argv: list[str] | None = None) -> int:
         from pathlib import Path
 
         from mcp_access_review.config import ConfigError, load_project
-        from mcp_access_review.inventory import diff_lock, inventory, lock_from, print_summary
+        from mcp_access_review.inventory import diff_lock, inventory, lock_from, not_read, print_summary
         from mcp_access_review.report import write_review
 
         import tomllib
@@ -104,13 +104,18 @@ def main(argv: list[str] | None = None) -> int:
             print(f"\nChanged since review: new {len(diff['new'])}, changed {len(diff['changed'])}, removed {len(diff['removed'])}")
         elif not args.write_lock:
             print(f"\nno lock file yet ({project.lock}); run again with --write-lock once you have reviewed the tools")
-        if args.write_lock:
+        missing = not_read(inv)
+        if args.write_lock and not missing:
             project.lock.write_text(json.dumps(lock_from(inv), indent=2, sort_keys=True))
             print(f"wrote {project.lock}")
         for p in write_review(out, inv, diff, args.lang):
             print(f"wrote {p}")
         unreviewed = sum(1 for t in inv["tools"] if t["effect"] == "unreviewed")
         changed = diff and (diff["new"] or diff["changed"])
+        if missing:
+            print(f"\nerror: not read: {', '.join(missing)}. This run says nothing about "
+                  + ("it" if len(missing) == 1 else "them") + (", so the lock file was not written." if args.write_lock else "."), file=sys.stderr)
+            return 2
         return 1 if (unreviewed or changed) else 0
 
     if args.command == "guard":
@@ -199,7 +204,7 @@ def main(argv: list[str] | None = None) -> int:
         from pathlib import Path
 
         from mcp_access_review.config import ConfigError, load_project
-        from mcp_access_review.inventory import diff_lock, inventory, lock_from, print_summary, save
+        from mcp_access_review.inventory import diff_lock, inventory, lock_from, not_read, print_summary, save
 
         try:
             project = load_project(args.config)
@@ -209,7 +214,8 @@ def main(argv: list[str] | None = None) -> int:
         result = inventory(project)
         if project.lock.exists():
             result["lock_diff"] = diff_lock(result, json.loads(project.lock.read_text()))
-        if args.write_lock:
+        missing = not_read(result)
+        if args.write_lock and not missing:
             project.lock.write_text(json.dumps(lock_from(result), indent=2, sort_keys=True))
             print(f"wrote {project.lock}")
         save(result, Path(args.out))
@@ -218,6 +224,9 @@ def main(argv: list[str] | None = None) -> int:
             d = result["lock_diff"]
             print(f"\nChanged since review: new {len(d['new'])}, changed {len(d['changed'])}, removed {len(d['removed'])}")
         print(f"\nfull result: {args.out}")
+        if missing:
+            print(f"error: not read: {', '.join(missing)}", file=sys.stderr)
+            return 2
         return 0
 
     if args.command == "lab":
