@@ -33,6 +33,22 @@ SECRETS = {
     "in a docker variable": ["docker", ["run", "-e", "GITHUB_TOKEN=Made-Up-1", "image"]],
     "in a header argument": ["npx", ["mcp-remote", "https://a.example/mcp", "--header", "Authorization: Bearer Made-Up-1"]],
     "in an address after a flag": ["server", ["--db=mysql://root:Made-Up-1@localhost/x"]],
+    "in a list of settings": ["server", ["host=db.internal user=app password=Made-Up-1 dbname=crm"]],
+    "in a list with semicolons": ["server", ["Server=db;Database=crm;User Id=app;Password=Made-Up-1;"]],
+    "beside a reference": ["server", ["host=${DB_HOST:-db} password=Made-Up-1"]],
+    "in a header joined to its flag": ["npx", ["mcp-remote", "--header=Authorization: Bearer Made-Up-1"]],
+    "in a header without a space": ["npx", ["mcp-remote", "--header", "X-Api-Key:Made-Up-1"]],
+    "in a command for a shell": ["sh", ["-c", "export API_TOKEN=Made-Up-1 && node server.js"]],
+    "in JSON": ["server", ["--config", '{"apiKey": "Made-Up-1", "url": "https://a.example"}']],
+    "after a user name": ["server", ["--user", "admin:Made-Up-1"]],
+    "in a short query value": ["npx", ["mcp-remote", "https://a.example/sse?u=me&p=Made-Up-1"]],
+    "in a docker variable joined to its flag": ["docker", ["run", "--env=API_KEY=Made-Up-1", "image"]],
+    "joined to -p": ["mysql-mcp", ["-pMade-Up-1"]],
+    "after -p": ["server", ["-p", "Made-Up-1"]],
+    "after a flag that looks like one": ["server", ["--password", "-Made-Up-1"]],
+}
+SHOWN = {  # what is put into the environment, where it is more than the made-up word itself
+    "after a flag that looks like one": "-Made-Up-1",
 }
 
 
@@ -49,8 +65,36 @@ def test_init_never_copies_a_secret_from_the_arguments(tmp_path: Path, where: st
     done = init(tmp_path)
     assert "Made-Up-1" not in (tmp_path / "mar.toml").read_text()
     assert len(done["set_these_variables"]) == 1
-    monkeypatch.setenv(done["set_these_variables"][0], "Made-Up-1")
+    monkeypatch.setenv(done["set_these_variables"][0], SHOWN.get(where, "Made-Up-1"))
+    args = [a.replace("${DB_HOST:-db}", "db") for a in args]
     assert load_project(tmp_path / "mar.toml").servers[0].args == args     # and the server is still started the same way
+
+
+@pytest.mark.parametrize(("address", "value"), [
+    ("postgresql://app:Made@Up-1@db.internal/crm", "Made@Up-1"),
+    ("postgresql://app:Made/Up-1@db.internal/crm", "Made/Up-1"),
+    ("https://Made0Up0Made0Up0@git.example/a/b", "Made0Up0Made0Up0"),
+])
+def test_init_finds_the_whole_password_of_an_address(tmp_path: Path, address: str, value: str, monkeypatch: pytest.MonkeyPatch):
+    client_file(tmp_path, {"a": {"command": "server", "args": [address]}})
+    name, = init(tmp_path)["set_these_variables"]
+    assert "Made" not in (tmp_path / "mar.toml").read_text()
+    monkeypatch.setenv(name, value)
+    assert load_project(tmp_path / "mar.toml").servers[0].args == [address]
+
+
+def test_init_does_not_take_ordinary_arguments_for_secrets(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """Each one it takes for a secret is a variable that somebody has to look up and set for nothing."""
+    args = ["run", "-i", "--rm", "-p", "8080:80", "-p", "127.0.0.1:5432:5432/tcp", "-u", "1000:1000", "ghcr.io/acme/auth-server:latest",
+            "ghcr.io/acme/token-service:1.4", "mcp/secrets@sha256:" + "0a1b2c3d" * 8, "--author=me", "--max-tokens=4096", "--no-auth", "--auth-type=oauth",
+            "--token-file=/run/secrets/token", "--api-key-env=OPENAI_API_KEY", "https://a.example:8080/a@2/b", "ssh://git@git.example/a.git",
+            "git+https://git.example/a/b.git@v1.2.3", "postgres://app@localhost/crm", "C:\\Users\\me\\keys", "-p", "work", "name: value", "key=$MY_KEY"]
+    client_file(tmp_path, {"a": {"command": "docker", "args": args},
+                           "b": {"url": "https://a.example/mcp", "headers": {"Accept": "application/json", "Authorization": "Bearer Made-Up-1"}}})
+    assert init(tmp_path)["set_these_variables"] == ["B_AUTHORIZATION"]
+    monkeypatch.setenv("B_AUTHORIZATION", "Bearer Made-Up-1")
+    a, b = load_project(tmp_path / "mar.toml").servers
+    assert a.args == args and b.headers["Accept"] == "application/json"
 
 
 @pytest.mark.parametrize("url", [
@@ -99,10 +143,40 @@ def test_references_of_other_clients_are_kept(tmp_path: Path, monkeypatch: pytes
     assert spec.env == {"A": "given", "B": "fallback"}
 
 
+def test_client_files_of_other_programs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    (tmp_path / ".vscode").mkdir()
+    (tmp_path / ".vscode" / "mcp.json").write_text("""{
+      // written by hand
+      "servers": {
+        "web": { "type": "http", "url": "https://a.example/mcp" }, /* the "main" one */
+        "files": { "command": "npx", "args": ["-y", "files@1.0.0", "https://a.example//b"], },
+      },
+    }""")
+    init(tmp_path)
+    web, files = load_project(tmp_path / "mar.toml").servers
+    assert (web.transport, web.url) == ("http", "https://a.example/mcp")
+    assert files.args == ["-y", "files@1.0.0", "https://a.example//b"]
+
+    codex = tmp_path / "config.toml"
+    codex.write_text('''model = "x"
+[mcp_servers.crm]
+url = "https://a.example/mcp"
+bearer_token_env_var = "CRM_TOKEN"
+[mcp_servers.db]
+command = "uvx"
+args = ["pg-mcp==1.0", "postgresql://app:Made-Up-1@db/crm"]
+''')
+    assert init(tmp_path, codex, force=True)["set_these_variables"] == ["CRM_TOKEN", "DB_PASSWORD"]
+    monkeypatch.setenv("CRM_TOKEN", "made-up")
+    crm, db = load_project(tmp_path / "mar.toml").servers
+    assert crm.headers == {"Authorization": "Bearer made-up"}
+    assert db.missing == ["DB_PASSWORD"]
+
+
 def test_a_file_that_is_not_json_is_told_in_words(tmp_path: Path, capsys: pytest.CaptureFixture[str]):
-    (tmp_path / ".mcp.json").write_text('{\n // a comment\n "mcpServers": {}}')
+    (tmp_path / ".mcp.json").write_text('{\n "mcpServers": {]}')
     assert cli.main(["init", "--dir", str(tmp_path)]) == 2
-    assert "is not plain JSON (line 2)" in capsys.readouterr().err
+    assert "is not valid JSON (line 2)" in capsys.readouterr().err
 
 
 # ---- mar.toml ----
@@ -118,7 +192,6 @@ def config(folder: Path, text: str) -> Path:
     ('[[servers]]\nname = "a"\n', "needs a command"),
     ('[[servers]]\nname = "a"\ntransport = "pigeon"\n', "unknown transport"),
     ('[[servers]]\nname = "a"\ncommand = "x"\n[[servers]]\nname = "a"\ncommand = "y"\n', "the same name"),
-    ('[[servers]]\nname = "a"\ncommand = "x"\nargs = ["${NOT_SET_ANYWHERE}"]\n', "NOT_SET_ANYWHERE is not set"),
 ])
 def test_mistakes_in_the_project_file_are_told_in_words(tmp_path: Path, text: str, says: str):
     with pytest.raises(ConfigError, match=says):

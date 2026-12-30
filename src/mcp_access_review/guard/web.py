@@ -161,6 +161,10 @@ def _same_origin(request: Request) -> bool:
     return urlparse(origin).netloc == host
 
 
+def _same(given: object, expected: str) -> bool:
+    return hmac.compare_digest(str(given or "").encode(), expected.encode())
+
+
 def _value(v: Any, lang: str) -> str:
     if v is None or v == [] or v == "":
         return html.escape(TEXT[lang]["empty"])
@@ -200,7 +204,7 @@ def build_app() -> Starlette:
         if request.method == "GET":
             return await login_form(request)
         form = await request.form()
-        if not _same_origin(request) or not hmac.compare_digest(str(form.get("csrf", "")), request.cookies.get(LOGIN_COOKIE, "-")):
+        if not _same_origin(request) or not _same(form.get("csrf"), request.cookies.get(LOGIN_COOKIE, "-")):
             return _headers(Response("forbidden", status_code=403))
         email = str(form.get("email", "")).strip().lower()
         ok = store.check_login(email, str(form.get("password", "")))
@@ -218,7 +222,7 @@ def build_app() -> Starlette:
     async def logout(request: Request) -> Response:
         s = current(request)
         form = await request.form()
-        if s and _same_origin(request) and hmac.compare_digest(str(form.get("csrf", "")), s["csrf"]):
+        if s and _same_origin(request) and _same(form.get("csrf"), s["csrf"]):
             store.end_session(request.cookies[COOKIE])
         resp = RedirectResponse("/login", status_code=303)
         resp.delete_cookie(COOKIE, path="/")
@@ -306,7 +310,7 @@ def build_app() -> Starlette:
         rid = request.path_params["rid"]
         act = request.path_params["act"]
         form = await request.form()
-        if not s or not _same_origin(request) or not hmac.compare_digest(str(form.get("csrf", "")), s["csrf"]):
+        if not s or not _same_origin(request) or not _same(form.get("csrf"), s["csrf"]):
             return _headers(Response("forbidden", status_code=403))
         try:
             if act == "approve":

@@ -56,6 +56,7 @@ T = {
 }
 
 WHY_NOT_AR = {
+    "not_set": "يحتاج إلى متغيرات بيئة غير مضبوطة هنا",
     "not_found": "لم يُعثر على الأمر الذي يشغّله",
     "not_allowed": "لا توجد صلاحية لتشغيل أمره",
     "ended": "توقف البرنامج قبل أن يجيب",
@@ -141,7 +142,7 @@ def _page(inv: dict[str, Any], diff: dict[str, Any] | None, lg: str) -> str:
             cells = [str(s["tools"]), _effects(s["by_effect"], lg), t["token_" + s["token"].replace(" ", "_")], str(spare) if judged else "-"]
         else:
             hint = (HINT_AR if lg == "ar" else s["hint"]) if s.get("hint") else ""
-            cells = ["-", (WHY_NOT_AR[s["why"]] if lg == "ar" else s["error"]) + (". " + hint if hint else ""), "-", "-"]
+            cells = ["-", (": ".join([WHY_NOT_AR[s["why"]], *([", ".join(s["names"])] if s.get("names") else [])]) if lg == "ar" else s["error"]) + (". " + hint if hint else ""), "-", "-"]
         rows.append([_name(n), *(esc(c) for c in cells)])
     heads = [t["server"], t["tools"], t["effects"], t["token"], t["spare"]]
     used = [i for i in range(len(heads)) if i < 3 or any(r[i] != "-" for r in rows)]

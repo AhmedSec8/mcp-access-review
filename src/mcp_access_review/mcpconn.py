@@ -27,6 +27,7 @@ class ServerSpec:
     args: list[str] = field(default_factory=list)
     env: dict[str, str] | None = None
     written: dict[str, Any] = field(default_factory=dict)  # url and args as the file has them, ${NAME} not filled in
+    missing: list[str] = field(default_factory=list)  # variables it needs that are not set here, so it cannot be started
 
 
 # Ending a session is a courtesy: the result is already here. A server that hangs up first is not worth a warning.

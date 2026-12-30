@@ -100,6 +100,7 @@ def _without_token(spec: ServerSpec) -> int | None:
 
 # Why a server could not be read. Never the text of the error itself: it can repeat an address or a header with a secret.
 WHY_NOT = {
+    "not_set": "it needs environment variables that are not set here",
     "not_found": "its command was not found",
     "not_allowed": "its command may not be started",
     "ended": "the program ended before it answered",
@@ -161,6 +162,9 @@ def inventory(project: Project) -> dict[str, Any]:
     definitions: dict[str, dict[str, dict[str, Any]]] = {}
     for spec in project.servers:
         look += [{"server": spec.name, "tool": "", "where": "", **f} for f in checks.about_start(spec)]
+        if spec.missing:
+            servers[spec.name] = {"error": f"{WHY_NOT['not_set']}: {', '.join(spec.missing)}", "why": "not_set", "names": spec.missing}
+            continue
         with tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace") as own_words:
             try:
                 instructions, tools = asyncio.run(_server_tools(spec, ANSWER_WITHIN, own_words))
@@ -236,6 +240,10 @@ def _noted(inv: dict[str, Any]) -> list[dict[str, str]]:
     notes = [{"server": f["server"], "tool": f["tool"], "reason": f["reason"], "text": f["text"]} for f in inv.get("look_at", [])]
     notes += [{"server": m["server"], "tool": m["tool"], "reason": i, "text": ""} for m in inv.get("mismatches", [])
               for i in m["issues"] if i != "no annotations"]
+    return _sorted(notes)
+
+
+def _sorted(notes: list[dict[str, str]]) -> list[dict[str, str]]:
     return sorted(notes, key=lambda n: (n["server"], n["tool"], n["reason"], n["text"]))
 
 
@@ -252,12 +260,20 @@ def _tools_of(inv: dict[str, Any]) -> dict[str, dict[str, Any]]:
     return out
 
 
-def lock_from(inv: dict[str, Any]) -> dict[str, Any]:
-    return {
+def lock_from(inv: dict[str, Any], before: dict[str, Any] | None = None) -> dict[str, Any]:
+    """What was read counts as reviewed. For a server that could not be read, what the lock file said before still holds."""
+    out = {
         "version": LOCK_VERSION,
         "servers": {n: {"instructions": inv["servers"].get(n, {}).get("instructions"), "tools": tools} for n, tools in _tools_of(inv).items()},
         "looked_at": _noted(inv),
     }
+    unread = set(not_read(inv))
+    if before and unread and "version" in before:
+        out["servers"] |= {n: s for n, s in before["servers"].items() if n in unread}
+        # Also what was noted of a server that is here, because of a tool of one that is not.
+        kept = [n for n in before.get("looked_at", []) if n["server"] in unread or n["reason"] in (checks.SAME_NAME, checks.OTHER_TOOL)]
+        out["looked_at"] = _sorted([*out["looked_at"], *(n for n in kept if n not in out["looked_at"])])
+    return out
 
 
 def _first_format(name: str, definition: Any) -> str:

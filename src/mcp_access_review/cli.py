@@ -20,6 +20,10 @@ OPEN = (
 )
 
 
+def _write_lock(path: Path, lock: dict) -> None:
+    path.write_text(json.dumps(lock, indent=2, sort_keys=True, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
 def review(args: argparse.Namespace) -> tuple[int, dict | None, dict | None]:
     """The common part of `run` and `inventory`: read, compare with the lock file, say what is open.
 
@@ -46,12 +50,17 @@ def review(args: argparse.Namespace) -> tuple[int, dict | None, dict | None]:
     diff = diff_lock(inv, lock) if lock is not None else None
     print_summary(inv, diff)
     if missing := not_read(inv):
-        print(f"\nerror: not read: {', '.join(missing)}. This run says nothing about " + ("it" if len(missing) == 1 else "them")
-              + (", so the lock file was not written." if args.write_lock else "."), file=sys.stderr)
+        print(f"\nerror: not read: {', '.join(missing)}. This run says nothing about " + ("it." if len(missing) == 1 else "them."), file=sys.stderr)
+        if args.write_lock and lock is not None and "version" not in lock:
+            print("The lock file was not written: it is from before 0.2, and what it holds of a server that is not read cannot be kept.", file=sys.stderr)
+        elif args.write_lock:
+            _write_lock(project.lock, lock_from(inv, lock))
+            print(f"wrote {project.lock}: the servers that were read count as reviewed from now on. "
+                  + ("Of the others it says what it said before." if lock is not None else "The others are not in it."))
         return 2, inv, diff
     still_open = what_is_open(inv, diff)
     if args.write_lock:
-        project.lock.write_text(json.dumps(lock_from(inv), indent=2, sort_keys=True, ensure_ascii=False) + "\n", encoding="utf-8")
+        _write_lock(project.lock, lock_from(inv))
         print(f"\nwrote {project.lock}: everything above counts as reviewed from now on")
         still_open = {k: v if k == "unreviewed" else 0 for k, v in still_open.items()}
     if any(still_open.values()):

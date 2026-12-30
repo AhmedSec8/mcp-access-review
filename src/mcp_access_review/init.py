@@ -1,7 +1,8 @@
 """`init`: read the MCP servers a project already uses and write a first mar.toml,
 classification.toml and policy.toml next to it.
 
-It reads the usual client file (.mcp.json, or any file with "mcpServers").
+It reads the usual client file: .mcp.json, those of VS Code, Cursor, Codex and Zed, or any
+other file with "mcpServers".
 A secret is replaced by a ${NAME} reference wherever client files hold one: the
 environment, the headers, the arguments and the address. A value counts as a
 secret unless its name and its shape both say otherwise.
@@ -11,23 +12,37 @@ from __future__ import annotations
 
 import json
 import re
+import tomllib
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-CANDIDATES = (".mcp.json", "mcp.json", ".cursor/mcp.json", ".vscode/mcp.json")
+CANDIDATES = (".mcp.json", "mcp.json", ".cursor/mcp.json", ".vscode/mcp.json", ".codex/config.toml", ".zed/settings.json")
 
-SECRET_NAME = re.compile(r"pass(word|wd|phrase)?|pwd|secret|token|api[-_]?key|access[-_]?key|private[-_]?key|[-_]key$|^key$|auth|"
+SECRET_NAME = re.compile(r"pass(word|wd|phrase)?|pwd|secret|token(?!s\b|iz)|api[-_]?key|access[-_]?key|private[-_]?key|[-_]key$|^key$|auth(?!ors?\b)|"
                          r"credential|cookie|session|signature|^sig$|bearer|^-*pw$|[-_]pw$|^pat$|[-_]pat$|dsn|jwt", re.I)
+# Names that only speak about a secret, such as --token-file or AUTH_TYPE.
+ABOUT_IT = re.compile(r"[-_](file|path|dir|env|type|url|uri|name|method|mode|provider|ttl|timeout|enabled|disabled|endpoint|host|port|scopes?)$", re.I)
 # Values that say nothing about anybody: switches, numbers, time zones, log levels, paths, versions.
 PLAIN_VALUE = re.compile(r"(?i:true|false|yes|no|on|off|none|null|debug|info|warn|warning|error|critical|production|development|staging|test|local|"
                          r"stdio|http|sse|utc|gmt)|\d{1,6}|\d+(\.\d+){1,3}|[A-Z][A-Za-z]+(/[A-Z][A-Za-z_]+){1,2}|[a-z]{2}([-_][A-Z]{2})?(\.UTF-8)?|"
                          r"(~|\.{1,2}|/[A-Za-z]|[A-Z]:\\)[A-Za-z0-9_./\\ -]*|(localhost|127\.0\.0\.1|0\.0\.0\.0)(:\d{1,5})?")
-KNOWN_TOKEN = re.compile(r"(gh[opsur]_|github_pat_|glpat-|xox[abeoprs]-|sk[-_]|rk_|pk_live|AKIA|ASIA|AIza|ya29\.|eyJ|npm_|pypi-|hf_|lin_api_|ntn_|secret_|sbp_|dop_v1_|shp[a-z]{2}_|SG\.)\S{8,}")
-URL_LOGIN = re.compile(r"(?P<head>[A-Za-z][A-Za-z0-9+.-]*://[^\s/@:]*:)(?P<secret>[^\s@/]+)(?=@)")
-URL_VALUE = re.compile(r"(?P<head>[?&#](?P<name>[^=&#\s]+)=)(?P<secret>[^&#\s]+)")
-NAMED_VALUE = re.compile(r"(?s)(?P<head>-{0,2}(?P<name>[A-Za-z][A-Za-z0-9_.-]*)=)(?P<secret>.+)")
-HEADER = re.compile(r"(?s)(?P<head>(?P<name>[A-Za-z][A-Za-z0-9-]*):\s*(?:(?:Bearer|Basic|Token)\s+)?)(?P<secret>\S.*)")
+KNOWN_TOKEN = re.compile(r"(gh[opsur]_|github_pat_|glpat-|xox[abeoprs]-|sk[-_]|rk_|pk_live|AKIA|ASIA|AIza|ya29\.|eyJ|npm_|pypi-|hf_|lin_api_|ntn_|secret_|sbp_|"
+                         r"dop_v1_|shp[a-z]{2}_|SG\.)[^\s\"';&,]{8,}")
+IMAGE_TAG = re.compile(r"v?\d[\w.-]*|latest|stable|main|master|edge|alpine|slim|nightly")
+# Where a secret can stand inside a longer text. `secret` is what has to go, and `name` says what it is.
+LOGIN = re.compile(r"://(?P<user>[^\s/?#@:\"']*)(?::(?P<secret>[^\s/?#\"']+))?@")
+LOGIN_WITH_SIGNS = re.compile(r"://[^\s/@:\"']*:(?!\d{1,5}(?:[/?#]|$))(?P<secret>[^\s\"']+)@")
+IN_ADDRESS = re.compile(r"[?&#](?P<name>[^=&#\s%]+)(?:=|%3[Dd])(?P<secret>[^&#\s\"']+)")
+PAIR = re.compile(r"""(?<![\w.?&#%-])(?P<name>-{0,2}[A-Za-z][\w.-]*)\s?=\s?(?:"(?P<a>[^"]+)"|'(?P<b>[^']+)'|(?P<c>[^\s;&"']+))""")
+QUOTED_PAIR = re.compile(r"""["'](?P<name>[A-Za-z][\w .-]*)\\?["']\s*:\s*\\?["'](?P<secret>[^"'\\]+)""")
+HEADER = re.compile(r"""(?<![\w.-])(?P<name>[A-Za-z][\w-]*):\s+(?:(?:Bearer|Basic|Token)\s+)?(?P<secret>[^\s"'][^"']*)""", re.I)
+TIGHT_HEADER = re.compile(r"(?P<name>-{0,2}[A-Za-z][\w-]*):(?P<secret>\S.*)", re.S)
+WHOLE = re.compile(r"(?s)(?P<name>-{0,2}[A-Za-z][\w.-]*)=(?P<secret>.+)")
+LOGIN_FLAG = re.compile(r"-u|--(proxy-)?user(pwd|name)?|--basic-auth|--login")
+PORTS = re.compile(r"(?:[\d.]+:)?\d{1,5}(?:-\d+)?(?::\d{1,5}(?:-\d+)?)?(?:/(?:tcp|udp))?")
+TAKES_P = re.compile(r"mysql|mariadb|sshpass|smbclient|mongo|redis|clickhouse", re.I)   # where -p is a password
+PLAIN_HEADERS = {"accept", "accept-language", "content-type", "user-agent", "mcp-protocol-version"}
 REFERENCE = re.compile(r"\$\{(?:env:)?([A-Za-z_][A-Za-z0-9_]*)(:-[^}]*)?\}")
 ASKED = re.compile(r"\$\{input:([^}]+)\}")
 
@@ -39,6 +54,10 @@ def _name(text: str) -> str:
 
 def _toml_str(v: str) -> str:
     return json.dumps(v, ensure_ascii=False)
+
+
+def says_secret(name: str) -> bool:
+    return bool(SECRET_NAME.search(name)) and not ABOUT_IT.search(name)
 
 
 def looks_random(text: str) -> bool:
@@ -58,7 +77,7 @@ def is_reference(value: str) -> bool:
 
 def is_secret(name: str, value: str) -> bool:
     """For a value that has a name of its own: secret unless the name and the shape are both harmless."""
-    return bool(SECRET_NAME.search(name)) or not PLAIN_VALUE.fullmatch(value)
+    return says_secret(name) or not PLAIN_VALUE.fullmatch(value)
 
 
 def find_client_file(base: Path) -> Path | None:
@@ -94,49 +113,118 @@ class Variables:
         return ASKED.sub(asked, REFERENCE.sub(known, text))
 
 
-def _address(text: str, server: str, ref: Callable[[str, str], str]) -> str:
-    """An address: the password in it, the values after ? that are not plain, and a long random piece of its path."""
-    text = URL_LOGIN.sub(lambda m: m["head"] + (m["secret"] if is_reference(m["secret"]) else ref(f"{server}_PASSWORD", m["secret"])), text)
+def _secrets(text: str, before: str = "", command: str = "") -> list[tuple[int, int, str]]:
+    """Where the secrets stand in one argument or address: start, end, and what each of them is.
 
-    def value(m: re.Match) -> str:
-        secret = m["secret"]
-        hide = not is_reference(secret) and (SECRET_NAME.search(m["name"]) or KNOWN_TOKEN.search(secret) or looks_random(secret))
-        return m["head"] + (ref(f"{server}_{m['name']}", secret) if hide else secret)
-    text = URL_VALUE.sub(value, text)
-    start = text.find("://")
-    if start < 0:
-        return text
-    path = text.find("/", start + 3)
-    if path < 0:
-        return text
-    end = min((i for i in (text.find("?", path), text.find("#", path)) if i >= 0), default=len(text))
-    pieces = [ref(f"{server}_PATH", p) if not is_reference(p) and (KNOWN_TOKEN.search(p) or looks_random(p)) else p for p in text[path:end].split("/")]
-    return text[:path] + "/".join(pieces) + text[end:]
+    `before` is the argument in front of it, which often says what this one is.
+    """
+    found: list[tuple[int, int, str]] = []
+
+    def add(m: re.Match, group: str, name: str) -> None:
+        value = m.group(group)
+        if value and not is_reference(value) and not value.startswith("$"):
+            found.append((*m.span(group), name.strip("- ")))
+
+    def named(name: str, value: str) -> bool:
+        return bool(says_secret(name) or KNOWN_TOKEN.search(value) or looks_random(value))
+
+    flag = before if before.startswith("-") and "=" not in before else ""
+    # The whole argument, because of what stands in front of it.
+    whole = re.fullmatch(r"(?s)(?P<secret>.+)", text)
+    if whole and flag and says_secret(flag) and not flag.startswith("--no-") and not re.fullmatch(r"--?[A-Za-z][A-Za-z-]*", text):
+        add(whole, "secret", flag)
+        return found
+    if flag == "-p" and whole and not PORTS.fullmatch(text) and (TAKES_P.search(command) or (re.search(r"\d", text) and re.fullmatch(r"[^\s/\\:=]+", text))):
+        add(whole, "secret", "PASSWORD")
+        return found
+    if TAKES_P.search(command) and (m := re.fullmatch(r"-p(?P<secret>[^\s=].*)", text)):
+        add(m, "secret", "PASSWORD")
+    if LOGIN_FLAG.fullmatch(flag) and (m := re.fullmatch(r"[^\s:/]+:(?P<secret>.+)", text)) and not PLAIN_VALUE.fullmatch(m["secret"]):
+        add(m, "secret", "PASSWORD")
+    # NAME=value to the very end: an option, or a variable for docker. A value with spaces is one value there.
+    if (m := WHOLE.fullmatch(text)) and "://" not in text and (text.startswith("-") or flag in ("-e", "--env") or not re.search(r"\s", text)):
+        inner = WHOLE.fullmatch(m["secret"])                                                      # --env=NAME=value
+        if says_secret(m["name"]) or (not inner and named(m["name"], m["secret"])):
+            add(m, "secret", m["name"])
+        elif inner and named(inner["name"], inner["secret"]):
+            start = m.start("secret")
+            if not is_reference(inner["secret"]):
+                found.append((start + inner.start("secret"), start + inner.end("secret"), inner["name"].strip("-")))
+    if (m := TIGHT_HEADER.fullmatch(text)) and says_secret(m["name"]) and not re.match(r"\s|//", m["secret"]) \
+            and (text.startswith("-") or flag in ("-H", "--header") or not (PLAIN_VALUE.fullmatch(m["secret"]) or IMAGE_TAG.fullmatch(m["secret"]))):
+        add(m, "secret", m["name"])
+    # Anywhere in the text.
+    logins = list(LOGIN.finditer(text)) or list(LOGIN_WITH_SIGNS.finditer(text))
+    for m in logins:
+        user = m.groupdict().get("user") or ""
+        if m["secret"]:
+            add(m, "secret", "PASSWORD")
+        elif KNOWN_TOKEN.search(user) or (len(user) >= 12 and re.search(r"\d", user) and re.search(r"[A-Za-z]", user)):
+            add(m, "user", "TOKEN")
+    for m in IN_ADDRESS.finditer(text):
+        if named(m["name"], m["secret"]) or (m["name"] in ("p", "k", "code") and not PLAIN_VALUE.fullmatch(m["secret"])):
+            add(m, "secret", m["name"])
+    for m in PAIR.finditer(text):
+        group = m.lastgroup or "c"
+        if says_secret(m["name"]) and "://" not in m.group(group):
+            add(m, group, m["name"])
+    for pattern in (QUOTED_PAIR, HEADER):
+        for m in pattern.finditer(text):
+            if says_secret(m["name"]):
+                add(m, "secret", m["name"])
+    for m in KNOWN_TOKEN.finditer(text):
+        found.append((*m.span(), "TOKEN"))
+    if whole and looks_random(text) and not re.search(r"[/@:.\s=]", text):
+        found.append((0, len(text), "ARGUMENT"))
+    if (at := text.find("://")) >= 0 and (path := text.find("/", at + 3)) >= 0:
+        for m in re.finditer(r"[^/?#\s\"']+", re.split(r"[?#\s]", text[path:], maxsplit=1)[0]):
+            if KNOWN_TOKEN.search(m[0]) or looks_random(m[0]):
+                found.append((path + m.start(), path + m.end(), "PATH"))
+    return found
 
 
-def _arguments(args: list[str], server: str, ref: Callable[[str, str], str]) -> list[str]:
-    out: list[str] = []
-    before = ""
-    for arg in args:
-        flag, before = before, arg
-        if is_reference(arg):
-            out.append(arg)
-        elif "://" in arg:
-            named = NAMED_VALUE.fullmatch(arg)
-            head = named["head"] if named and "://" not in named["head"] else ""
-            out.append(head + _address(arg[len(head):], server, ref))
-        elif (m := NAMED_VALUE.fullmatch(arg)) and (SECRET_NAME.search(m["name"]) or KNOWN_TOKEN.search(m["secret"]) or looks_random(m["secret"])):
-            name = m["name"].strip("-")                       # -e NAME=… has a name of its own; --token=… does not
-            out.append(m["head"] + ref(f"{server}_{name}" if arg.startswith("-") else name, m["secret"]))
-        elif (m := HEADER.fullmatch(arg)) and (SECRET_NAME.search(m["name"]) or KNOWN_TOKEN.search(m["secret"]) or looks_random(m["secret"])):
-            out.append(m["head"] + ref(f"{server}_{m['name']}", m["secret"]))
-        elif flag.startswith("-") and "=" not in flag and SECRET_NAME.search(flag) and not arg.startswith("-"):
-            out.append(ref(f"{server}_{flag.strip('-')}", arg))
-        elif KNOWN_TOKEN.search(arg) or (looks_random(arg) and not re.search(r"[/@:.]", arg)):
-            out.append(ref(f"{server}_ARGUMENT", arg))
+def _hide(text: str, server: str, ref: Callable[[str, str], str], before: str = "", command: str = "") -> str:
+    """The same text with ${NAME} for each secret. Everything else stays letter for letter, so the server starts as before."""
+    spans: list[tuple[int, int, str]] = []
+    for start, end, name in sorted(_secrets(text, before, command), key=lambda f: (f[0], -f[1])):
+        if spans and start < spans[-1][1]:                 # found in two ways: one secret, from the first sign of either to the last
+            spans[-1] = (spans[-1][0], max(end, spans[-1][1]), spans[-1][2])
         else:
-            out.append(arg)
-    return out
+            spans.append((start, end, name))
+    out, done = [], 0
+    for start, end, name in spans:
+        own_name = bool(re.fullmatch(r"[A-Z][A-Z0-9_]*", name)) and name not in ("PASSWORD", "TOKEN", "ARGUMENT", "PATH")
+        out += [text[done:start], ref(name if own_name else f"{server}_{name}", text[start:end])]
+        done = end
+    return "".join(out) + text[done:]
+
+
+def _without_comments(text: str) -> str:
+    """JSON as editors write it by hand: comments and a comma after the last entry are allowed there."""
+    text = re.sub(r'("(?:[^"\\\n]|\\.)*")|//[^\n]*|/\*.*?\*/', lambda m: m[1] or " ", text, flags=re.S)
+    return re.sub(r'("(?:[^"\\\n]|\\.)*")|,(?=\s*[}\]])', lambda m: m[1] or "", text)
+
+
+def client_servers(source: Path) -> dict[str, dict[str, Any]]:
+    """The servers of a client file: JSON with mcpServers, servers or context_servers, or the TOML of Codex."""
+    text = source.read_text(encoding="utf-8-sig")
+    if source.suffix == ".toml":
+        try:
+            data = tomllib.loads(text)
+        except tomllib.TOMLDecodeError as e:
+            raise ValueError(f"{source} is not valid TOML: {e}") from None
+        servers = {n: {**s, "headers": {**s.get("http_headers", {}), **{h: "${" + v + "}" for h, v in s.get("env_http_headers", {}).items()},
+                                       **({"Authorization": "Bearer ${" + s["bearer_token_env_var"] + "}"} if s.get("bearer_token_env_var") else {})}}
+                   for n, s in data.get("mcp_servers", {}).items()}
+    else:
+        try:
+            data = json.loads(_without_comments(text))
+        except json.JSONDecodeError as e:
+            raise ValueError(f"{source} is not valid JSON (line {e.lineno}): {e.msg}") from None
+        servers = data.get("mcpServers") or data.get("servers") or data.get("context_servers") or {} if isinstance(data, dict) else {}
+    if not servers:
+        raise ValueError(f"{source} names no MCP servers")
+    return servers
 
 
 def init(base: Path, source: Path | None = None, force: bool = False) -> dict[str, Any]:
@@ -145,13 +233,7 @@ def init(base: Path, source: Path | None = None, force: bool = False) -> dict[st
         raise FileNotFoundError(
             f"no MCP client file found in {base} (looked for {', '.join(CANDIDATES)}). "
             "Pass the file with --from, or write mar.toml by hand (see examples/published-servers/mar.toml).")
-    try:
-        data = json.loads(source.read_text(encoding="utf-8-sig"))
-    except json.JSONDecodeError as e:
-        raise ValueError(f"{source} is not plain JSON (line {e.lineno}); remove comments and trailing commas") from None
-    servers = data.get("mcpServers") or data.get("servers") or {}
-    if not servers:
-        raise ValueError(f"{source} has no mcpServers")
+    servers = client_servers(source)
     out = {"mar.toml": base / "mar.toml", "classification.toml": base / "classification.toml",
            "policy.toml": base / "policy.toml"}
     existing = [str(p) for p in out.values() if p.exists()]
@@ -185,15 +267,18 @@ def init(base: Path, source: Path | None = None, force: bool = False) -> dict[st
         lines.append(f"name = {_toml_str(name)}")
         if s.get("url") or s.get("serverUrl"):
             transport = "sse" if s.get("type") == "sse" else "http"
-            lines += [f'transport = "{transport}"', f"url = {_toml_str(variables.existing(_address(s.get('url') or s['serverUrl'], name, ref)))}"]
+            lines += [f'transport = "{transport}"', f"url = {_toml_str(variables.existing(_hide(s.get('url') or s['serverUrl'], name, ref)))}"]
             if s.get("headers"):
                 lines.append("[servers.headers]")
                 for k, v in s["headers"].items():
                     v = str(v)
-                    lines.append(f"{_toml_str(k)} = {_toml_str(variables.existing(v) if is_reference(v) else ref(f'{name}_{k}', v))}")
+                    plain = is_reference(v) or (k.lower() in PLAIN_HEADERS and not KNOWN_TOKEN.search(v) and not looks_random(v))
+                    lines.append(f"{_toml_str(k)} = {_toml_str(variables.existing(v) if plain else ref(f'{name}_{k}', v))}")
         else:
-            args = [variables.existing(a) for a in _arguments([str(a) for a in s.get("args", [])], name, ref)]
-            lines += ['transport = "stdio"', f"command = {_toml_str(s.get('command', ''))}",
+            given = [str(a) for a in s.get("args", [])]
+            command = str(s.get("command", ""))
+            args = [variables.existing(_hide(a, name, ref, before, command)) for before, a in zip(["", *given], given, strict=False)]
+            lines += ['transport = "stdio"', f"command = {_toml_str(variables.existing(_hide(command, name, ref)))}",
                       "args = [" + ", ".join(_toml_str(a) for a in args) + "]"]
             if s.get("env"):
                 lines.append("[servers.env]")

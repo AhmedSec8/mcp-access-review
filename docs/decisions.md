@@ -216,3 +216,26 @@ every form, and the page's own Origin check refused it. All tests used an HTTP
 client that writes the header itself, so all of them passed. The policy is now
 `same-origin`, and `tests/test_lab_browser.py` signs in, approves, rejects and
 signs out in Chrome.
+
+## D-023 One server that cannot be read does not stop the review (0.2)
+
+A variable that was not set ended the whole run with an error, so a developer
+without the key of one server could not review the others. Now that server
+counts as not read, the report names the variable, and the exit code stays 2.
+`--write-lock` records the servers that were read and keeps what was reviewed
+of the others, so nobody has to choose between all and nothing. With a lock
+file from before 0.2 it writes nothing, because that file holds only hashes.
+
+## D-024 How `init` recognises a secret (0.2)
+
+It first looked at the names of variables and headers and at whole arguments.
+Of twenty ways to write a secret into a client file, seventeen got through,
+for example a password with an `@` in a database address, `--header
+"Authorization: Bearer ..."`, or a value inside a JSON argument. It now
+searches the text of every argument and address: by the name in front of the
+value, by the known beginnings of keys, and by shape. What it takes out is
+replaced letter for letter, so the server starts as before.
+
+It still guesses. `-pSECRET` written together is taken for a password only
+behind commands that are known to use it so, such as `mysql`. The first lines
+of `mar.toml` therefore ask for a look before it is committed.

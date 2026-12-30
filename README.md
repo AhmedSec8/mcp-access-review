@@ -26,7 +26,7 @@ No Docker and no account, only [uv](https://docs.astral.sh/uv/):
 
 ```sh
 uv tool install git+https://github.com/AhmedSec8/mcp-access-review
-mcp-access-review init               # reads .mcp.json
+mcp-access-review init               # reads .mcp.json, or the file of VS Code, Cursor, Codex or Zed
 # write in classification.toml what each tool really does
 mcp-access-review run --write-lock   # once you have looked at everything
 mcp-access-review run                # later, or in CI: what is new, what changed
@@ -36,11 +36,11 @@ mcp-access-review run                # later, or in CI: what is new, what change
 
 - every tool with its effect (read, write, delete, send, execute), what it says about itself, and whether the work needs it;
 - what changed since the review, with the text before and now: descriptions, inputs, outputs, the tool's own hints, and the instructions the server gives the model;
-- text that speaks to the model instead of describing the tool, and characters nobody sees on the screen;
+- text that speaks to the model instead of describing the tool (recognised in English only), and characters nobody sees on the screen;
 - the same tool name in two servers, or a tool that names another server's tool;
 - servers that start the newest version of a package every time, show their tools without a token, or are reached without encryption.
 
-It ends with 0 if nothing is open, 1 if a person has something to look at, and 2 if a server could not be read. What you have looked at is recorded in `tools.lock.json`; keep it in Git, and a change shows up in the pull request too.
+It ends with 0 if nothing is open, 1 if a person has something to look at, and 2 if a server could not be read, for example because a variable is not set; the others are reviewed all the same. What you have looked at is recorded in `tools.lock.json`; keep it in Git, and a change shows up in the pull request too.
 
 `init` replaces secrets by `${NAME}` references, in the environment, headers, arguments and addresses. It recognises them by name and shape, so look through `mar.toml` once before you commit it.
 

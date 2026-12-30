@@ -70,13 +70,41 @@ def test_a_server_that_cannot_be_read_is_no_clean_result(project: Path, capsys: 
     told = capsys.readouterr()
     assert WHY_NOT[why] in told.out
     assert "not read: mail" in told.err
-    assert "the lock file was not written" in told.err
-    assert (project / "tools.lock.json").read_text() == reviewed  # what was approved before is not lost
+    assert "the servers that were read count as reviewed" in told.out
+    assert (project / "tools.lock.json").read_text() == reviewed  # nothing about the server nobody has seen
     assert "Not read: mail. This report says nothing about them." in (project / "results" / "review.en.html").read_text()
     arabic = (project / "results" / "review.ar.html").read_text()
     assert WHY_NOT_AR[why] in arabic
     assert WHY_NOT[why] not in arabic
     assert cli.main(["inventory", "--out", str(project / "inventory.json")]) == 2
+
+
+def test_what_was_reviewed_of_a_server_is_kept_while_it_cannot_be_read(project: Path):
+    with (project / "classification.toml").open("a") as f:
+        f.write('\n[mail]\nread_note = "read"\n')
+    another(project, sys.executable, [str(project / "server.py")])
+    assert cli.main(["run", "--write-lock"]) == 0
+    reviewed = json.loads((project / "tools.lock.json").read_text())
+    assert set(reviewed["servers"]) == {"notes", "mail"}
+    settings = (project / "mar.toml").read_text()
+    (project / "mar.toml").write_text(settings.replace(f'name = "mail"\ntransport = "stdio"\ncommand = "{sys.executable}"',
+                                                       'name = "mail"\ntransport = "stdio"\ncommand = "no-such-command-here"'))
+    assert cli.main(["run", "--write-lock"]) == 2
+    assert json.loads((project / "tools.lock.json").read_text()) == reviewed
+    (project / "mar.toml").write_text(settings)
+    assert cli.main(["run"]) == 0
+
+
+def test_a_variable_that_is_not_set_stops_one_server_and_not_the_review(project: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.delenv("MAIL_TOKEN", raising=False)
+    another(project, sys.executable, [str(project / "server.py"), "${MAIL_TOKEN}"])
+    assert cli.main(["run"]) == 2
+    out = capsys.readouterr().out
+    assert "NOT READ: it needs environment variables that are not set here: MAIL_TOKEN" in out
+    assert "read 1" in out
+    assert "متغيرات بيئة غير مضبوطة هنا: MAIL_TOKEN" in (project / "results" / "review.ar.html").read_text()
+    monkeypatch.setenv("MAIL_TOKEN", "made-up")
+    assert cli.main(["run"]) == 1  # read now, and to be reviewed
 
 
 def test_a_server_that_never_answers_does_not_hold_up_the_review(project: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch):
@@ -141,3 +169,20 @@ def test_twenty_trusts_the_certificate_of_a_proxy_only_if_one_is_named(monkeypat
     monkeypatch.setenv("EXTRA_CA_FILE", "/ca.crt")
     assert "compose.proxy.yaml" in " ".join(compose_args())
     assert "NODE_TLS_REJECT_UNAUTHORIZED" not in (DEPLOY_DIR / "compose.proxy.yaml").read_text()  # trust one more, never everybody
+
+
+def test_an_old_lock_file_is_left_alone_while_a_server_is_not_read(project: Path, capsys: pytest.CaptureFixture[str]):
+    """It holds only hashes, so there is nothing to carry over for the server that is missing."""
+    old = json.dumps({"mail.read_note": "0" * 64})
+    (project / "tools.lock.json").write_text(old)
+    another(project, "no-such-command-here", [])
+    assert cli.main(["run", "--write-lock"]) == 2
+    assert "The lock file was not written: it is from before 0.2" in capsys.readouterr().err
+    assert (project / "tools.lock.json").read_text() == old
+
+
+def test_without_a_lock_file_the_missing_server_is_not_called_reviewed(project: Path, capsys: pytest.CaptureFixture[str]):
+    another(project, "no-such-command-here", [])
+    assert cli.main(["run", "--write-lock"]) == 2
+    assert "The others are not in it." in capsys.readouterr().out
+    assert list(json.loads((project / "tools.lock.json").read_text())["servers"]) == ["notes"]

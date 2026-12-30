@@ -33,14 +33,15 @@ class Project:
     raw: dict = field(default_factory=dict)
 
 
-def _expand(value: str) -> str:
+def _expand(value: str, missing: list[str]) -> str:
+    """The value with its variables filled in. One that is not set goes into `missing` instead of ending the whole review."""
     def sub(m: re.Match) -> str:
         name = m.group(1)
         if m.group(2) is not None:
             return os.environ.get(name) or m.group(2)
         if name not in os.environ:
-            raise ConfigError(f"environment variable {name} is not set (used in mar.toml)")
-        return os.environ[name]
+            missing.append(name)
+        return os.environ.get(name, "")
 
     return ENV_REF.sub(sub, value)
 
@@ -62,17 +63,19 @@ def load_project(path: str | Path) -> Project:
         needed = "command" if transport == "stdio" else "url"
         if not s.get(needed):
             raise ConfigError(f"server {s['name']}: transport {transport} needs a {needed}")
-        env = {**passed, **{k: _expand(v) for k, v in s.get("env", {}).items()}}
+        missing: list[str] = []
+        env = {**passed, **{k: _expand(v, missing) for k, v in s.get("env", {}).items()}}
         spec = ServerSpec(
             name=s["name"],
             transport=transport,
-            url=_expand(s["url"]) if "url" in s else None,
-            headers={k: _expand(v) for k, v in s.get("headers", {}).items()},
-            command=s.get("command"),
-            args=[_expand(a) for a in s.get("args", [])],
+            url=_expand(s["url"], missing) if "url" in s else None,
+            headers={k: _expand(v, missing) for k, v in s.get("headers", {}).items()},
+            command=_expand(s["command"], missing) if "command" in s else None,
+            args=[_expand(a, missing) for a in s.get("args", [])],
             env=env or None,
             written={"url": s.get("url"), "args": s.get("args", [])},
         )
+        spec.missing = sorted(set(missing))
         servers.append(spec)
     if len({s.name for s in servers}) < len(servers):
         raise ConfigError(f"{path}: two servers have the same name")
