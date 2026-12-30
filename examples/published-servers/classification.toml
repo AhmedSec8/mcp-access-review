@@ -1,0 +1,84 @@
+# What each tool really does, read from its description and input: read, write,
+# delete, send, execute (runs arbitrary SQL, code or commands). Exact names win
+# over patterns.
+
+[filesystem]
+"read_*" = "read"
+"list_*" = "read"
+"search_*" = "read"
+directory_tree = "read"
+get_file_info = "read"
+write_file = "write"
+append_file = "write"
+edit_file = "write"
+copy_file = "write"
+move_file = "write"
+create_directory = "write"
+"delete_*" = "delete"
+
+[memory]
+"create_*" = "write"
+add_observations = "write"
+"delete_*" = "delete"
+read_graph = "read"
+search_nodes = "read"
+open_nodes = "read"
+
+[everything]
+"get-*" = "read"
+echo = "read"
+"trigger-*" = "read"
+"toggle-*" = "write"
+gzip-file-as-resource = "write"
+
+# A page can hold anything: a click or a key press can send a form.
+[playwright]
+browser_evaluate = "execute"
+browser_run_code_unsafe = "execute"
+browser_file_upload = "send"
+browser_console_messages = "read"
+browser_find = "read"
+"browser_network_request*" = "read"
+browser_snapshot = "read"
+browser_take_screenshot = "read"
+browser_wait_for = "read"
+"browser_*" = "write"
+
+[kubernetes]
+exec_in_pod = "execute"
+kubectl_generic = "execute"
+cleanup = "delete"
+kubectl_delete = "delete"
+uninstall_helm_chart = "delete"
+kubectl_get = "read"
+kubectl_describe = "read"
+kubectl_logs = "read"
+explain_resource = "read"
+list_api_resources = "read"
+ping = "read"
+"kubectl_*" = "write"
+install_helm_chart = "write"
+upgrade_helm_chart = "write"
+node_management = "write"
+port_forward = "write"
+stop_port_forward = "write"
+
+[git]
+git_status = "read"
+"git_diff*" = "read"
+git_log = "read"
+git_show = "read"
+git_branch = "read"
+git_remote = "read"
+git_add = "write"
+git_commit = "write"
+git_reset = "write"
+git_create_branch = "write"
+git_checkout = "write"
+git_merge = "write"
+
+[fetch]
+fetch = "read"
+
+[time]
+"*" = "read"

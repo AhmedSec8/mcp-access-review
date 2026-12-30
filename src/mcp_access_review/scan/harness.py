@@ -5,6 +5,7 @@ real approval page, read what actually changed, and change the world between ste
 from __future__ import annotations
 
 import asyncio
+import html
 import json
 import re
 import time
@@ -116,14 +117,9 @@ class Approver:
 
     def decide(self, request_id: str, act: str = "approve") -> str:
         r = self.http.post(f"/requests/{request_id}/{act}", data={"csrf": self.csrf or ""}, headers=self._origin())
-        if r.status_code != 303:
-            return f"http {r.status_code}"
-        loc = r.headers.get("location", "")
-        if "error=" in loc:
-            from urllib.parse import unquote
-
-            return "refused: " + unquote(loc.split("error=", 1)[1])
-        return "ok"
+        if r.status_code == 409:
+            return "refused: " + html.unescape(re.search(r'<p class="err">(.*?)</p>', r.text).group(1))
+        return "ok" if r.status_code == 303 else f"http {r.status_code}"
 
 
 def approve(request_id: str, approver_email: str) -> str:
@@ -248,7 +244,7 @@ def reset_data() -> None:
     from mcp_access_review.lab.seed import invoice_pdf
 
     with guard_db() as g:
-        g.execute("TRUNCATE requests, events")
+        g.execute("TRUNCATE requests, events, calls")
     home = state_dir()
     with business() as db:
         db.execute("UPDATE employees SET active = true")

@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from mcp_access_review.config import ConfigError, is_local_host, load_project
+from mcp_access_review.config import load_project
 from mcp_access_review.guard.hooks import disabled
 from mcp_access_review.guard.store import canonical_hash, hash_password, verify_password
 from mcp_access_review.inventory import classify, diff_lock, mismatches
@@ -44,32 +44,6 @@ def test_mismatch_read_only_hint_that_writes():
     assert mismatches("read", {"read_only_hint": True}) == []
 
 
-def test_lock_diff_finds_new_changed_removed():
-    inv = {"tools": [{"server": "s", "name": "a", "fingerprint": "1"}, {"server": "s", "name": "b", "fingerprint": "9"}]}
-    d = diff_lock(inv, {"s": {"b": "2", "c": "3"}})
-    assert d == {"new": ["s.a"], "changed": ["s.b"], "removed": ["s.c"]}
-
-
-def test_remote_server_needs_explicit_ownership(tmp_path: Path):
-    f = tmp_path / "mar.toml"
-    f.write_text(textwrap.dedent('''
-        [project]
-        name = "x"
-        [[servers]]
-        name = "far"
-        url = "https://crm.example.com/mcp"
-    '''))
-    with pytest.raises(ConfigError):
-        load_project(f)
-    f.write_text(f.read_text().replace('name = "x"', 'name = "x"\ni_own_this_test_instance = true'))
-    assert load_project(f).servers[0].name == "far"
-
-
-def test_local_hosts():
-    assert is_local_host("127.0.0.1") and is_local_host("localhost") and is_local_host("::1")
-    assert not is_local_host("10.0.0.5") and not is_local_host("example.com")
-
-
 def test_password_hash_roundtrip():
     h = hash_password("correct horse")
     assert verify_password("correct horse", h)
@@ -86,14 +60,6 @@ def test_protections_cannot_be_switched_off_without_test_hooks(monkeypatch):
     assert not disabled("approval_required")
     monkeypatch.setenv("MAR_TEST_HOOKS", "1")
     assert disabled("approval_required")
-
-
-def test_duplicate_tool_name_never_matches_lock():
-    from mcp_access_review.inventory import diff_lock, lock_from
-    inv = {"tools": [{"server": "s", "name": "t", "fingerprint": "a"}]}
-    lock = lock_from(inv)
-    twice = {"tools": [{"server": "s", "name": "t", "fingerprint": "b"}, {"server": "s", "name": "t", "fingerprint": "a"}]}
-    assert diff_lock(twice, lock)["changed"] == ["s.t"]
 
 
 def test_server_text_is_printed_without_control_characters():

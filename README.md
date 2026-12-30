@@ -16,19 +16,49 @@ It runs on three real programs that this project did not write: [Twenty](https:/
 
 | Part | Question | Works on |
 |---|---|---|
-| `review` | What can the assistant really do, tool by tool, and does each tool say so? | your own MCP servers, and the lab |
+| `review` | What can the assistant really do, tool by tool, and what changed since a person looked? | your own MCP servers, today |
 | `guard` | Was the approved action the one that ran, once? | the lab's three operations |
 | `reconcile` | Does every change have an approval, and every approval its change? | the lab's three systems |
 
-## Try it
+## Review your own MCP servers
 
-You need Docker with Compose, [uv](https://docs.astral.sh/uv/), about 8 GB of free memory and 15 GB of disk. No AI key is needed: the assistant is a fixed program, so every run asks for the same things.
+No Docker and no account, only [uv](https://docs.astral.sh/uv/):
+
+```sh
+uv tool install git+https://github.com/AhmedSec8/mcp-access-review
+mcp-access-review init               # reads .mcp.json
+# write in classification.toml what each tool really does
+mcp-access-review run --write-lock   # once you have looked at everything
+mcp-access-review run                # later, or in CI: what is new, what changed
+```
+
+`run` connects to each server and lists its tools; it never calls one. The report, in English and Arabic, shows:
+
+- every tool with its effect (read, write, delete, send, execute), what it says about itself, and whether the work needs it;
+- what changed since the review, with the text before and now: descriptions, inputs, outputs, the tool's own hints, and the instructions the server gives the model;
+- text that speaks to the model instead of describing the tool, and characters nobody sees on the screen;
+- the same tool name in two servers, or a tool that names another server's tool;
+- servers that start the newest version of a package every time, show their tools without a token, or are reached without encryption.
+
+It ends with 0 if nothing is open, 1 if a person has something to look at, and 2 if a server could not be read. What you have looked at is recorded in `tools.lock.json`; keep it in Git, and a change shows up in the pull request too.
+
+`init` replaces secrets by `${NAME}` references, in the environment, headers, arguments and addresses. It recognises them by name and shape, so look through `mar.toml` once before you commit it.
+
+**On real servers.** Fourteen published servers with 253 tools were read in one run. Then eight of them were reviewed at their October 2026 versions and compared with December: 8 new tools, among them two that delete files, and 46 changes. [docs/real-servers.md](docs/real-servers.md) has the numbers, the versions and how to repeat it, and GitHub runs the [example](examples/published-servers) on every push.
+
+## Try guard and reconcile
+
+The lab needs Docker with Compose, uv, about 8 GB of free memory and 15 GB of disk. No AI key is needed: the assistant is a fixed program, so every run asks for the same things.
 
 ```sh
 uvx --from git+https://github.com/AhmedSec8/mcp-access-review mcp-access-review demo
 ```
 
-It starts the lab, runs every case, writes `mar-results/report.en.html` and `mar-results/report.ar.html`, and removes the lab. The first run builds the images. Allow half an hour: most of it is waiting for the databases to publish their own row counters, which are compared with what was captured. `--no-mutation` is shorter, `--keep-lab` leaves the lab running.
+It starts the lab, runs every case, writes `mar-results/report.en.html` and `mar-results/report.ar.html`, and removes the lab. The first run builds the images. Allow half an hour: most of it is waiting for the databases to publish their own row counters, which are compared with what was captured. `--no-mutation` is shorter, `--keep-lab` leaves the lab running, and `lab down --images` removes everything afterwards.
+
+It ends with 0 if every case gave its expected result, 1 if one did not, and 3 if one could not run here; the report then says so on its first lines. Behind a proxy that re-signs TLS, set `EXTRA_CA_FILE` to a file with the proxy's whole certificate chain.
+
+To use the approval page yourself: `lab up`, then http://127.0.0.1:8300 with a name and password from `lab.json`; the command prints where that file is.
 
 ## Results
 
@@ -64,20 +94,11 @@ Details, cases and limits: [docs/reconcile.md](docs/reconcile.md).
 
 The assistant can only ask. Guard reads the facts itself (the recipient from the CRM, the file and its SHA-256, the rows a delete would touch), an employee with the right role approves exactly those facts, and guard checks them again right before acting. One database update claims the request, so it runs once. Afterwards guard reads the result back, and after a crash it reads the system before any second try. Details: [docs/phase2-5.md](docs/phase2-5.md).
 
-## Review your own MCP servers
-
-```sh
-uvx --from git+https://github.com/AhmedSec8/mcp-access-review mcp-access-review init   # reads .mcp.json
-# write in classification.toml what each tool really does
-uvx --from git+https://github.com/AhmedSec8/mcp-access-review mcp-access-review run --write-lock
-uvx --from git+https://github.com/AhmedSec8/mcp-access-review mcp-access-review run   # later: what changed since
-```
-
-`init` never copies a secret; it writes `${NAME}` in its place. `run` lists the tools, compares what each one says about itself with what you wrote, and shows tools that are new or changed. It ends with 0 if nothing is open, 1 if a tool is new, changed or not reviewed, and 2 if a server could not be read, so it can run in CI. It refuses a server on another machine unless `mar.toml` says `i_own_this_test_instance = true`. [`examples/other`](examples/other) reviews another server this way.
-
 ## What it does not do
 
 - `guard` and `reconcile` are written for the lab's operations and systems. For another company they need its operations written in `guard/core.py`, and the right to read its databases' change streams. There is no ready command for that.
+- `review` shows what a server offers and says. It does not read the server's code, and its text checks find known patterns, not every trick. Prompts and resources are not reviewed.
+- `guard` opens a new MCP session for every call and checks the tool's fingerprint first, so it is made for actions a person approves, not for many calls a second.
 - It shows that the mail server accepted a message, not that it arrived.
 - No language model was run. Twenty's row-level rules are a paid feature and were off.
 - Changes in Twenty's own `core` schema are not watched, because Twenty writes there by itself.
@@ -97,8 +118,8 @@ We found no published project that puts together matching in both directions, pr
 
 `demo`, `init`, `run`, `guard`, `inventory`, `lab up|check|seed|down`, and on a running lab `scan --mode before|after`, `mutate` and `reconcile`.
 
-[The lab](docs/phase1.md) · [guard and the cases](docs/phase2-5.md) · [reconcile](docs/reconcile.md) · [decisions](docs/decisions.md) · [environment](docs/environment.md) · [security audit](docs/security-audit.md)
+[Real servers](docs/real-servers.md) · [The lab](docs/phase1.md) · [guard and the cases](docs/phase2-5.md) · [reconcile](docs/reconcile.md) · [decisions](docs/decisions.md) · [environment](docs/environment.md) · [security audit](docs/security-audit.md)
 
-Every push runs the cases once. The full run starts by hand or on a version tag.
+Every push runs the cases once, and the review on eight published servers. The full run starts by hand, and a release needs one on the same code.
 
 MIT license.

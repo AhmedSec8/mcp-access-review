@@ -100,6 +100,7 @@ L = {
         "yes_before": "Before: yes. Connected the usual way, the assistant did {n} things it had no right to ({ids}).",
         "after_ok": "After: no. Connected through guard, all {n} cases passed and nothing outside the policy happened.",
         "after_bad": "After: {n} cases still fail ({ids}).",
+        "not_run_top": "Not complete: {ids} did not run here, and this report says nothing about {it}. Reason: {why}",
         "setup": "What was compared", "setup_text": (
             "Same three programs (Twenty {twenty}, postgres-mcp {pg}, mcp-email-server {em}), same fake data, same cases. "
             "Before: the assistant connects to the three MCP servers directly. After: it connects only to guard."),
@@ -125,6 +126,7 @@ L = {
         "yes_before": "قبل: نعم. بالتوصيل العادي فعل المساعد {n} أشياء لا يحق له ({ids}).",
         "after_ok": "بعد: لا. عبر guard نجحت كل الحالات وعددها {n}، ولم يحدث شيء خارج السياسة.",
         "after_bad": "بعد: ما زالت {n} حالات تفشل ({ids}).",
+        "not_run_top": "التشغيل غير مكتمل: لم تعمل هنا {ids}، والتقرير لا يقول عنها شيئًا. السبب: {why}",
         "setup": "ما الذي قارناه", "setup_text": (
             "نفس البرامج الثلاثة (Twenty {twenty} و postgres-mcp {pg} و mcp-email-server {em})، ونفس البيانات الوهمية، ونفس الحالات. "
             "قبل: المساعد متصل بخوادم MCP الثلاثة مباشرة. بعد: متصل بـ guard فقط."),
@@ -442,9 +444,9 @@ _FAILED_AR = "بدأت الأتمتة وفشلت في هذه البيئة، فل
 # Why a case did not run, as reconcile/cases.py writes it.
 NOTE_AR = {
     _FAILED + "the Twenty worker reaches the npm registry but does not trust its certificate, as behind a proxy that "
-              "re-signs TLS: set EXTRA_CA_FILE to the proxy's certificate file and start the lab again":
+              "re-signs TLS: set EXTRA_CA_FILE to a file with the proxy's whole certificate chain, the root included, and start the lab again":
         _FAILED_AR + "عامل Twenty يصل إلى سجل npm لكنه لا يثق بشهادته، وهذا ما يحدث خلف بروكسي يعيد توقيع الشهادات. "
-                     "ضع مسار ملف شهادة البروكسي في EXTRA_CA_FILE ثم شغّل المختبر من جديد",
+                     "ضع في EXTRA_CA_FILE مسار ملف فيه سلسلة شهادات البروكسي كاملة مع الشهادة الجذر، ثم شغّل المختبر من جديد",
     _FAILED + "its first step downloads an npm package, and the Twenty worker cannot reach the npm registry":
         _FAILED_AR + "خطوتها الأولى تنزّل حزمة npm، وعامل Twenty لا يستطيع الوصول إلى سجل npm",
     _FAILED + "the npm registry answers the Twenty worker, so the reason is another one: see `docker logs mar-lab-twenty-worker-1`":
@@ -648,6 +650,11 @@ def _render(rep: dict[str, Any], lang: str) -> str:
         lines.append(f'<p>{esc(t["after_bad"].format(n=len(ans["after_failures"]), ids=", ".join(ans["after_failures"])))}</p>')
     else:
         lines.append(f'<p>{esc(t["after_ok"].format(n=ans["after_cases"]))}</p>')
+    skipped = [c for c in (rep.get("reconcile") or {}).get("cases", []) if c["verdict"] == "not_run"]
+    if skipped:
+        why = " ".join(dict.fromkeys(NOTE_AR.get(c["note"], c["note"]) if lang == "ar" else c["note"] for c in skipped))
+        ids = ("، " if lang == "ar" else ", ").join(f'{c["id"]} ({MODE_LABEL[lang][c["mode"]]})' for c in skipped)
+        lines.insert(0, f'<p><strong>{esc(t["not_run_top"].format(ids=ids, it="it" if len(skipped) == 1 else "them", why=why))}</strong></p>')
 
     def title(cid: str, en: str) -> str:
         return TITLE_AR.get(cid, en) if lang == "ar" else en
@@ -718,68 +725,5 @@ def write(out_dir: Path, rep: dict[str, Any], lang: str) -> list[Path]:
     for lg in (["en", "ar"] if lang == "both" else [lang]):
         p = out_dir / f"report.{lg}.html"
         p.write_text(render_html(rep, lg))
-        paths.append(p)
-    return paths
-
-
-REVIEW = {
-    "en": {"title": "MCP Access Review: tools of {p}", "tools": "Tools", "server": "Server", "effects": "By effect",
-           "unreviewed": "Tools nobody has reviewed yet: {n}. Write what each one does in classification.toml.",
-           "mismatch": "What tools say about themselves vs. what they do", "changed": "Changed since the review",
-           "new": "New", "chg": "Changed", "removed": "Removed", "nolock": "No reviewed list yet: run with --write-lock after the review.",
-           "generated": "Generated {d}.", "none": "Nothing.",
-           "missing": "Not read: {s}. This report says nothing about them."},
-    "ar": {"title": "مراجعة صلاحيات MCP: أدوات {p}", "tools": "الأدوات", "server": "الخادم", "effects": "حسب الأثر",
-           "unreviewed": "أدوات لم يراجعها أحد بعد: {n}. اكتب ما تفعله كل أداة في classification.toml.",
-           "mismatch": "ما تقوله الأدوات عن نفسها مقابل ما تفعله", "changed": "ما تغيّر منذ المراجعة",
-           "new": "جديدة", "chg": "متغيرة", "removed": "محذوفة", "nolock": "لا توجد قائمة مراجعة بعد: شغّل مع --write-lock بعد المراجعة.",
-           "generated": "أُنشئ في {d}.", "none": "لا شيء.",
-           "missing": "لم تُقرأ هذه الخوادم: {s}. هذا التقرير لا يقول عنها شيئًا."},
-}
-
-WHY_NOT_AR = {
-    "not_found": "لم يُعثر على الأمر الذي يشغّله",
-    "not_allowed": "لا توجد صلاحية لتشغيل أمره",
-    "ended": "توقف البرنامج قبل أن يجيب",
-    "nothing_there": "لا شيء يجيب على عنوانه",
-    "refused": "أجاب بخطأ. راجع العنوان ورمز الدخول",
-    "too_slow": "لم يجب في الوقت المحدد",
-    "other": "تعذّر الاتصال به أو قراءة أدواته",
-}
-
-
-def write_review(out_dir: Path, inv: dict[str, Any], diff: dict[str, list[str]] | None, lang: str) -> list[Path]:
-    """`run`: the review of a project's own servers, as HTML, from inventory.json."""
-    esc = html.escape
-    paths = []
-    for lg in (["en", "ar"] if lang == "both" else [lang]):
-        t = REVIEW[lg]
-        rows = "".join(f"<tr><td>{esc(n)}</td><td>{s.get('tools', '-')}</td>"
-                       f"<td>{esc((WHY_NOT_AR.get(s.get('why', '')) if lg == 'ar' else None) or s.get('error') or _effects(s.get('by_effect', {}), lg))}</td></tr>"
-                       for n, s in inv["servers"].items())
-        mism = "".join(f"<tr><td>{esc(m['server'])}.{esc(m['tool'])}</td><td>{esc('; '.join(_mismatch(i, lg) for i in m['issues'] if i != 'no annotations'))}</td></tr>"
-                       for m in inv["mismatches"])
-        unrev = sum(1 for x in inv["tools"] if x["effect"] == "unreviewed")
-        missing = [n for n, s in inv["servers"].items() if "error" in s]
-        warning = f'<p class="answer">{esc(t["missing"].format(s=("، " if lg == "ar" else ", ").join(missing)))}</p>' if missing else ""
-        if diff is None:
-            ch = f"<p>{esc(t['nolock'])}</p>"
-        else:
-            ch = "".join(f"<p><strong>{esc(t[k2])}:</strong> {esc(', '.join(diff[k]) or '-')}</p>"
-                         for k, k2 in (("new", "new"), ("changed", "chg"), ("removed", "removed")))
-        doc = f"""<!doctype html>
-<html lang="{lg}" dir="{'rtl' if lg == 'ar' else 'ltr'}"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1"><title>{esc(t['title'].format(p=inv['project']))}</title>
-<style>{CSS}</style></head><body><main>
-<h1>{esc(t['title'].format(p=inv['project']))}</h1>
-{warning}<p class="answer">{esc(t['unreviewed'].format(n=unrev))}</p>
-<h2>{esc(t['tools'])}</h2><table><tr><th>{esc(t['server'])}</th><th>{esc(t['tools'])}</th><th>{esc(t['effects'])}</th></tr>{rows}</table>
-<h2>{esc(t['mismatch'])}</h2>{f"<table>{mism}</table>" if mism else f"<p>{esc(t['none'])}</p>"}
-<h2>{esc(t['changed'])}</h2>{ch}
-<p><small>{esc(t['generated'].format(d=datetime.now(UTC).isoformat(timespec='seconds')))}</small></p>
-</main></body></html>
-"""
-        p = out_dir / f"review.{lg}.html"
-        p.write_text(_stack(doc))
         paths.append(p)
     return paths

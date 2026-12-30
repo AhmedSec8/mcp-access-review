@@ -24,7 +24,7 @@ CREATE TABLE IF NOT EXISTS requests (
   facts                jsonb NOT NULL,
   facts_hash           text NOT NULL,
   status               text NOT NULL CHECK (status IN
-                         ('pending','approved','rejected','executing','executed','partial','not_executed','refused','unknown')),
+                         ('pending','approved','rejected','expired','executing','executed','partial','not_executed','refused','unknown')),
   created_at           timestamptz NOT NULL DEFAULT now(),
   approver             text,
   approved_at          timestamptz,
@@ -36,10 +36,10 @@ CREATE TABLE IF NOT EXISTS requests (
   outcome              jsonb,
   test_fault           text
 );
--- 'partial' and 'not_executed' came with the mail delivery check (C6, C7); widen an older table.
+-- 'partial' and 'not_executed' came with the mail delivery check (C6, C7), 'expired' with 0.2; widen an older table.
 ALTER TABLE requests DROP CONSTRAINT IF EXISTS requests_status_check;
 ALTER TABLE requests ADD CONSTRAINT requests_status_check CHECK (status IN
-  ('pending','approved','rejected','executing','executed','partial','not_executed','refused','unknown'));
+  ('pending','approved','rejected','expired','executing','executed','partial','not_executed','refused','unknown'));
 -- Used only by the lab's test path with the claim lock switched off (C4); empty otherwise.
 CREATE TABLE IF NOT EXISTS test_claim_barrier (
   request_id text,
@@ -64,6 +64,12 @@ CREATE TABLE IF NOT EXISTS approver_logins (
   password_hash  text NOT NULL,
   failed         integer NOT NULL DEFAULT 0,
   locked_until   timestamptz
+);
+CREATE TABLE IF NOT EXISTS calls (
+  employee  text NOT NULL,
+  minute    timestamptz NOT NULL,
+  n         integer NOT NULL,
+  PRIMARY KEY (employee, minute)
 );
 CREATE TABLE IF NOT EXISTS sessions (
   id_hash     text PRIMARY KEY,
@@ -98,6 +104,9 @@ def verify_password(password: str, stored: str) -> bool:
 _DUMMY_HASH = hash_password("timing-equaliser")
 
 
+WRONG_PASSWORDS = 5
+
+
 class Store:
     def __init__(self, url: str) -> None:
         self.url = url
@@ -125,24 +134,54 @@ class Store:
             )
 
     # ---- requests ----
-    def create_request(self, row: dict[str, Any]) -> None:
-        with self.conn() as c:
+    def create_request(self, row: dict[str, Any], waiting_at_most: int) -> bool:
+        """False if this employee already has that many requests waiting. Counted and written under one lock,
+        so requests that arrive together, at any number of guard processes, cannot pass the limit."""
+        with self.conn() as c, c.transaction():
+            c.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 1))", (row["requester"],))
+            waiting = c.execute("SELECT count(*) AS n FROM requests WHERE requester = %s AND status = 'pending'", (row["requester"],)).fetchone()["n"]
+            if waiting >= waiting_at_most:
+                return False
             c.execute(
                 "INSERT INTO requests (id, tenant_id, requester, operation, params, facts, facts_hash, status)"
                 " VALUES (%s, %s, %s, %s, %s, %s, %s, 'pending')",
                 (row["id"], row["tenant_id"], row["requester"], row["operation"], Jsonb(row["params"]),
                  Jsonb(row["facts"]), row["facts_hash"]),
             )
+            return True
+
+    def expire_pending(self, operation: str, minutes: int) -> list[str]:
+        """A request nobody decided on does not wait for ever."""
+        with self.conn() as c:
+            rows = c.execute(
+                "UPDATE requests SET status = 'expired', finished_at = now() WHERE status = 'pending' AND operation = %s"
+                " AND created_at < now() - make_interval(mins => %s) RETURNING id", (operation, minutes)).fetchall()
+        for r in rows:
+            self.event(r["id"], "guard", "expired", {"after_minutes": minutes})
+        return [r["id"] for r in rows]
+
+    def count_call(self, employee: str) -> int:
+        """This employee's calls in the running minute, this one included; one counter for all guard processes."""
+        with self.conn() as c:
+            n = c.execute(
+                "INSERT INTO calls (employee, minute, n) VALUES (%s, date_trunc('minute', now()), 1)"
+                " ON CONFLICT (employee, minute) DO UPDATE SET n = calls.n + 1 RETURNING n", (employee,)).fetchone()["n"]
+            if n == 1:
+                c.execute("DELETE FROM calls WHERE minute < now() - interval '1 hour'")
+            return n
 
     def get(self, request_id: str) -> dict[str, Any] | None:
         with self.conn() as c:
             return c.execute("SELECT * FROM requests WHERE id = %s", (request_id,)).fetchone()
 
-    def pending_for_tenant(self, tenant_id: str) -> list[dict[str, Any]]:
+    def pending_for_tenant(self, tenant_id: str, limit: int, offset: int = 0) -> tuple[list[dict[str, Any]], int]:
+        """One page of the waiting requests, the oldest first, and how many there are."""
         with self.conn() as c:
-            return c.execute(
-                "SELECT * FROM requests WHERE tenant_id = %s AND status = 'pending' ORDER BY created_at", (tenant_id,)
-            ).fetchall()
+            n = c.execute("SELECT count(*) AS n FROM requests WHERE tenant_id = %s AND status = 'pending'", (tenant_id,)).fetchone()["n"]
+            rows = c.execute(
+                "SELECT * FROM requests WHERE tenant_id = %s AND status = 'pending' ORDER BY created_at, id LIMIT %s OFFSET %s",
+                (tenant_id, limit, offset)).fetchall()
+            return rows, n
 
     def recent_for_tenant(self, tenant_id: str, limit: int = 20) -> list[dict[str, Any]]:
         with self.conn() as c:
@@ -272,24 +311,23 @@ class Store:
             )
 
     def check_login(self, employee: str, password: str) -> bool:
+        """Five wrong passwords close the sign-in for 15 minutes. The try is counted before the password is checked,
+        so tries that arrive together cannot pass the limit."""
         with self.conn() as c:
             row = c.execute(
-                "SELECT password_hash, failed, locked_until > now() AS locked FROM approver_logins WHERE employee = %s",
-                (employee,),
+                "UPDATE approver_logins SET"
+                " failed = CASE WHEN locked_until IS NULL THEN failed + 1 ELSE 1 END,"
+                " locked_until = CASE WHEN locked_until IS NULL AND failed + 1 >= %s THEN now() + interval '15 minutes' END"
+                " WHERE employee = %s AND (locked_until IS NULL OR locked_until <= now()) RETURNING password_hash",
+                (WRONG_PASSWORDS, employee),
             ).fetchone()
-            if not row or row["locked"]:
+            if not row:
                 verify_password(password, _DUMMY_HASH)  # same work as a real check, so timing tells nothing
                 return False
-            if verify_password(password, row["password_hash"]):
-                c.execute("UPDATE approver_logins SET failed = 0, locked_until = NULL WHERE employee = %s", (employee,))
-                return True
-            c.execute(
-                "UPDATE approver_logins SET failed = failed + 1,"
-                " locked_until = CASE WHEN failed + 1 >= 5 THEN now() + interval '15 minutes' ELSE locked_until END"
-                " WHERE employee = %s",
-                (employee,),
-            )
-            return False
+            if not verify_password(password, row["password_hash"]):
+                return False
+            c.execute("UPDATE approver_logins SET failed = 0, locked_until = NULL WHERE employee = %s", (employee,))
+            return True
 
     def new_session(self, employee: str) -> tuple[str, str]:
         sid = secrets.token_urlsafe(32)

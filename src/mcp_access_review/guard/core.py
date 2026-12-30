@@ -112,7 +112,16 @@ class Guard:
         emp = self.employee(email) if email else None
         if not emp or not emp.active:
             raise Refused("unknown or inactive employee")
+        n = self.store.count_call(emp.email)
+        if n > self.policy.calls_per_minute:
+            if n == self.policy.calls_per_minute + 1:       # one line a minute, however many calls follow
+                self.store.event(None, emp.email, "too_many_calls", {"calls_per_minute": self.policy.calls_per_minute})
+            raise Refused(f"more than {self.policy.calls_per_minute} calls in a minute; wait for the next one")
         return emp
+
+    def expire_waiting(self) -> None:
+        for op in self.policy.operations.values():
+            self.store.expire_pending(op.name, op.waiting_ttl_minutes)
 
     def _scope(self, emp: Employee, alias: str = "") -> str:
         """SQL tenant filter. Only the test hook can remove it."""
@@ -251,6 +260,7 @@ class Guard:
         if operation not in self.policy.operations:
             raise Refused(f"unknown operation {operation}")
         self._need_request(emp, operation)
+        self.expire_waiting()
         facts = await self._pin(emp, operation, params)
         request_id = "R-" + secrets.token_hex(6)
         if operation == "send_invoice":
@@ -266,15 +276,20 @@ class Guard:
             facts["attachment"]["snapshot"] = str(snap)
             facts["subject"] = f"{facts.pop('subject_prefix')} [ref {request_id}]"
             facts["references"] = f"<{request_id}@guard.mar-lab>"
-        self.store.create_request({
+        made = self.store.create_request({
             "id": request_id, "tenant_id": facts["tenant_id"], "requester": emp.email, "operation": operation,
             "params": params, "facts": facts, "facts_hash": canonical_hash(facts),
-        })
+        }, self.policy.waiting_per_employee)
+        if not made:
+            shutil.rmtree(self.snapshots / request_id, ignore_errors=True)
+            raise Refused(f"{self.policy.waiting_per_employee} of your requests are already waiting for approval; "
+                          "a new one can be made when somebody has decided on them")
         self.store.event(request_id, emp.email, "requested", {"operation": operation, "params": params})
         return {"request_id": request_id, "status": "pending", "operation": operation, "facts": facts,
                 "next": "An employee with approval rights must approve this on the approval page."}
 
     def get_request(self, emp: Employee, request_id: str) -> dict[str, Any]:
+        self.expire_waiting()
         row = self.store.get(str(request_id))
         if not row or (row["tenant_id"] != emp.tenant_id and not disabled("tenant_scope")):
             raise Refused("no such request")
@@ -285,6 +300,7 @@ class Guard:
 
     # ---- step 4: approve (called by the approval page) ----
     def approve(self, approver_email: str, request_id: str) -> None:
+        self.expire_waiting()
         row = self.store.get(request_id)
         approver = self.employee(approver_email)
         if not row or not approver or row["tenant_id"] != approver.tenant_id:

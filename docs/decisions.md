@@ -29,7 +29,7 @@ hashes, so nothing is downloaded when a server starts.
 ## D-004 uv installed from PyPI in images (Phase 1)
 
 The build machine's proxy blocks `ghcr.io` blobs, so the official uv image
-could not be pulled. Images install `uv==0.11.32` from PyPI instead. An
+could not be pulled. Images install `uv==0.14.0` from PyPI instead. An
 optional build secret (`deploy/compose.proxy.yaml`) adds a proxy CA for
 machines behind a TLS-re-signing proxy; nothing of it stays in the image, and
 CI does not use it.
@@ -163,3 +163,56 @@ approval in full: sender, Reply-To and HTML part as well as subject, plain text
 and attachments. mcp-email-server refuses a sender that is not the account's own,
 so R7 changes the HTML part and Reply-To only; the sender is covered by a unit
 test.
+
+## D-019 `run` lists tools of any server, also a remote one (0.2)
+
+Up to 0.1.3 one remote server in `mar.toml` stopped the whole review, with the
+reason that the review calls tools and can change data. That was not true:
+`run` and `inventory` connect and list, as every client does when it starts,
+and never call a tool. They now read every server in the file. Only the lab's
+own commands call tools, and only at the lab's fixed local addresses. The
+setting `i_own_this_test_instance` has no effect any more.
+
+For a server with a token `run` also asks for the list once without it, to say
+whether the server needs it.
+
+## D-020 The lock file holds what was reviewed, not a hash of it (0.2)
+
+The first lock file held one hash per tool, of name, description and input. It
+could say that a tool had changed, not what, and it missed a change of the
+tool's own hints: a tool that turns from "destructive" to "read-only" may run
+without a question in some clients. The lock file now holds the whole
+definition, the server's instructions, and what the report showed, so the
+report can put the old text beside the new one and Git shows the same in a
+pull request. guard compares the whole definition too. An old lock file still
+counts for what it held, but the result is not clean until a person has
+written a new one.
+
+What is shown once under "To look at" is not a failure for ever: `--write-lock`
+records it, and it comes back only when it changes.
+
+## D-021 guard's limits, and a counter that is written first (0.2)
+
+A request waits 24 hours at most, an employee has at most 20 waiting, and an
+assistant makes at most 120 calls a minute. All three are counted in the
+database and not in one guard's memory.
+
+The sign-in counter used to be read before the password was checked and
+written after it. Twenty wrong tries that arrived together were all checked,
+measured on `Store.check_login`. The approval page runs in one process that
+handles one sign-in at a time, so it did not happen there; the audit had
+refuted it for that reason. The try is now counted before the check, so it
+does not depend on how the page is run.
+
+The sign-in page tells everybody about the pause after five wrong passwords.
+It does not say that this one address is locked, because that would tell a
+stranger which addresses exist.
+
+## D-022 The approval page is tested in a browser (0.2)
+
+Up to 0.1.3 nobody could sign in to the approval page with a browser. The page
+sent `Referrer-Policy: no-referrer`; with it browsers send `Origin: null` with
+every form, and the page's own Origin check refused it. All tests used an HTTP
+client that writes the header itself, so all of them passed. The policy is now
+`same-origin`, and `tests/test_lab_browser.py` signs in, approves, rejects and
+signs out in Chrome.

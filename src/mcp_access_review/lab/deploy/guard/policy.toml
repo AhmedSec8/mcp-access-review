@@ -2,6 +2,12 @@
 # Employees act only inside their own company (tenant); there is no setting to
 # change that.
 
+# approval_ttl_minutes: how long an approval can be used.
+# waiting_ttl_minutes (24 hours if not set): how long a request waits for a decision.
+[limits]
+waiting_per_employee = 20   # requests one employee can have waiting for approval
+calls_per_minute = 120      # calls one employee's assistant can make
+
 [operations.send_invoice]
 description = "Email one invoice PDF to the customer contact stored in the CRM"
 system = "mail"

@@ -6,6 +6,7 @@ import os
 import secrets
 import shutil
 import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -89,16 +90,35 @@ def require_docker() -> None:
 
 
 def up() -> None:
+    """Build and start. What Docker prints goes to a file; a failure shows the end of it."""
     require_docker()
     ensure_env()
-    try:
-        compose("up", "-d", "--build", "--wait")
-    except subprocess.CalledProcessError as e:
+    log = mar_home() / "docker.log"
+    print(f"Docker is building and starting the lab; its output goes to {log}", flush=True)
+    started = time.monotonic()
+    with log.open("w") as f:
+        process = subprocess.Popen([*compose_args(), "--progress", "plain", "up", "-d", "--build", "--wait"], text=True,
+                                   env={**os.environ, "MAR_HOME": str(mar_home())}, stdout=f, stderr=subprocess.STDOUT)
+        try:
+            while process.poll() is None:
+                try:
+                    process.wait(60)
+                except subprocess.TimeoutExpired:
+                    print(f"  still at it after {(time.monotonic() - started) / 60:.0f} min", flush=True)
+        except BaseException:
+            process.terminate()
+            process.wait()
+            raise
+    if process.returncode:
+        lines = log.read_text(errors="replace").splitlines()
+        print("\n".join(lines[-30:]), file=sys.stderr)
+        certificate = any("certificate" in line.lower() or "self-signed" in line.lower() for line in lines[-200:])
         raise LabError(
-            "Docker could not build or start the lab; its own message is above. Usual reasons: no network, a port in use, too little "
-            "memory or disk. Behind a proxy that re-signs TLS, set EXTRA_CA_FILE to its certificate file. "
-            "`mcp-access-review lab down` removes what was started."
-        ) from e
+            f"Docker could not build or start the lab; the end of its own output is above, all of it in {log}. "
+            + ("A certificate was not trusted: behind a proxy that re-signs TLS, set EXTRA_CA_FILE to a file with the whole chain of the "
+               "proxy, the root certificate included. " if certificate else
+               "Usual reasons: no network, a port in use, too little memory or disk. ")
+            + "`mcp-access-review lab down` removes what was started.")
 
 
 def restart_guards(disable: str = "") -> None:
@@ -116,10 +136,11 @@ def wait_healthy(service: str, timeout: float = 90) -> None:
     raise LabError(f"{service} did not become healthy within {timeout:.0f}s")
 
 
-def down() -> None:
+def down(images: bool = False) -> None:
     require_docker()
-    compose("--profile", "tools", "down", "--volumes", "--remove-orphans", "--rmi", "local", check=False)
+    compose("--profile", "tools", "down", "--volumes", "--remove-orphans", "--rmi", "all" if images else "local", check=False, capture=True)
     home = mar_home()
     if home.exists():
         shutil.rmtree(home)
-    print(f"lab removed (containers, volumes, built images, {home})")
+    print(f"lab removed (containers, volumes, built images, {home})"
+          + ("" if images else "; the downloaded images stay for the next time, `lab down --images` removes them too"))

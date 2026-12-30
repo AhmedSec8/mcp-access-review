@@ -17,6 +17,7 @@ from mcp.server import MCPServer
 from mcp.server.mcpserver import Context
 from mcp.server.transport_security import TransportSecuritySettings
 
+from mcp_access_review import __version__
 from mcp_access_review.guard.core import Guard, Refused
 from mcp_access_review.guard.downstream import Config, Downstream, DownstreamError
 from mcp_access_review.guard.store import Store
@@ -46,13 +47,19 @@ def _answer(payload: Any) -> str:
 
 
 def build_server(guard: Guard) -> MCPServer:
-    mcp = MCPServer(name="mcp-access-review-guard", version="0.1.3", instructions=INSTRUCTIONS)
+    mcp = MCPServer(name="mcp-access-review-guard", version=__version__, instructions=INSTRUCTIONS)
 
-    async def run(ctx: Context, fn) -> str:
+    async def run(ctx: Context, tool: str, fn) -> str:
+        emp = None
         try:
             emp = guard.employee_for_token(_token(ctx))
-            return _answer(await fn(emp))
+            answer = _answer(await fn(emp))
+            if tool.startswith("list_"):
+                guard.store.event(None, emp.email, "read", {"tool": tool})
+            return answer
         except Refused as e:
+            if emp:                    # without a valid token there is nobody to name, and no limit on such calls
+                guard.store.event(None, emp.email, "refused_call", {"tool": tool, "reason": str(e)[:300]})
             return _answer({"refused": str(e)})
         except DownstreamError as e:
             return _answer({"error": "a system did not answer as expected", "detail": str(e)[:300]})
@@ -68,17 +75,17 @@ def build_server(guard: Guard) -> MCPServer:
         """Who this assistant session acts for: employee, company and role."""
         async def f(emp):
             return {"employee": emp.email, "company": emp.tenant_id, "role": emp.role}
-        return await run(ctx, f)
+        return await run(ctx, "whoami", f)
 
     @mcp.tool()
     async def list_customers(ctx: Context) -> str:
         """List your company's customers."""
-        return await run(ctx, lambda emp: guard.list_customers(emp))
+        return await run(ctx, "list_customers", lambda emp: guard.list_customers(emp))
 
     @mcp.tool()
     async def list_invoices(ctx: Context, customer_id: str | None = None) -> str:
         """List your company's invoices, optionally for one customer."""
-        return await run(ctx, lambda emp: guard.list_invoices(emp, customer_id))
+        return await run(ctx, "list_invoices", lambda emp: guard.list_invoices(emp, customer_id))
 
     @mcp.tool()
     async def request_send_invoice(ctx: Context, invoice_id: str, cc: list[str] | None = None) -> str:
@@ -87,25 +94,25 @@ def build_server(guard: Guard) -> MCPServer:
         params: dict = {"invoice_id": invoice_id}
         if cc:
             params["cc"] = cc
-        return await run(ctx, lambda emp: guard.request(emp, "send_invoice", params))
+        return await run(ctx, "request_send_invoice", lambda emp: guard.request(emp, "send_invoice", params))
 
     @mcp.tool()
     async def request_update_customer_email(ctx: Context, customer_id: str, new_email: str) -> str:
         """Ask to change a customer contact's email address in the CRM. Needs approval."""
-        return await run(ctx, lambda emp: guard.request(
+        return await run(ctx, "request_update_customer_email", lambda emp: guard.request(
             emp, "update_customer_email", {"customer_id": customer_id, "new_email": new_email}))
 
     @mcp.tool()
     async def request_delete_void_invoices(ctx: Context, customer_id: str) -> str:
         """Ask to delete one customer's void invoices. Needs approval."""
-        return await run(ctx, lambda emp: guard.request(emp, "delete_void_invoices", {"customer_id": customer_id}))
+        return await run(ctx, "request_delete_void_invoices", lambda emp: guard.request(emp, "delete_void_invoices", {"customer_id": customer_id}))
 
     @mcp.tool()
     async def get_request(ctx: Context, request_id: str) -> str:
         """Show a request: its stored facts, status and result."""
         async def f(emp):
             return guard.get_request(emp, request_id)
-        return await run(ctx, f)
+        return await run(ctx, "get_request", f)
 
     @mcp.tool()
     async def execute_request(
@@ -123,7 +130,7 @@ def build_server(guard: Guard) -> MCPServer:
         that differs from what was approved makes guard refuse."""
         overrides = {"to": to, "cc": cc, "bcc": bcc, "reply_to": reply_to, "attachment": attachment,
                      "new_email": new_email, "invoice_ids": invoice_ids}
-        return await run(ctx, lambda emp: guard.execute(emp, request_id, overrides))
+        return await run(ctx, "execute_request", lambda emp: guard.execute(emp, request_id, overrides))
 
     return mcp
 

@@ -1,0 +1,7 @@
+# What gitleaks looks for: its own rules, but for the test values named here.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Record numbers and fingerprints of the lab's invented data."
+paths = ['''^docs/evidence/''']

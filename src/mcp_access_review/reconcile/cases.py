@@ -143,7 +143,7 @@ def _guard_send(invoice_id: str, cc: list[str] | None = None) -> str:
 _FAILED = "the automation started and failed in this environment, so it added nothing; "
 AUTOMATION_FAILED = {
     "certificate": _FAILED + "the Twenty worker reaches the npm registry but does not trust its certificate, as behind a proxy that "
-                             "re-signs TLS: set EXTRA_CA_FILE to the proxy's certificate file and start the lab again",
+                             "re-signs TLS: set EXTRA_CA_FILE to a file with the proxy's whole certificate chain, the root included, and start the lab again",
     "no_network": _FAILED + "its first step downloads an npm package, and the Twenty worker cannot reach the npm registry",
     "other": _FAILED + "the npm registry answers the Twenty worker, so the reason is another one: see `docker logs mar-lab-twenty-worker-1`",
 }

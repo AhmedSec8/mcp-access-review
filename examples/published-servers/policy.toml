@@ -1,0 +1,7 @@
+# An example of what the work needs: an assistant that changes code in one
+# folder and commits it. `run` counts every other tool of these three servers
+# as not needed. A server that is not listed here is not judged.
+[needed_tools]
+filesystem = ["read_text_file", "write_file", "edit_file", "list_directory", "search_files"]
+git = ["git_status", "git_diff", "git_add", "git_commit", "git_log"]
+kubernetes = ["kubectl_get", "kubectl_describe", "kubectl_logs"]

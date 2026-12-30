@@ -1,0 +1,49 @@
+# Eight MCP servers this project did not write, as published on npm and PyPI.
+# None of them needs an account to list its tools. The versions are fixed, so
+# what tools.lock.json holds as reviewed is what starts.
+[project]
+name = "published-servers"
+classification = "classification.toml"
+policy = "policy.toml"
+lock = "tools.lock.json"
+pass_env = ["HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY", "SSL_CERT_FILE", "NODE_EXTRA_CA_CERTS", "npm_config_cache"]
+
+[[servers]]
+name = "filesystem"
+command = "npx"
+args = ["-y", "@modelcontextprotocol/server-filesystem@2.6.0", "/tmp"]
+
+[[servers]]
+name = "memory"
+command = "npx"
+args = ["-y", "@modelcontextprotocol/server-memory@2.2.4"]
+
+[[servers]]
+name = "everything"
+command = "npx"
+args = ["-y", "@modelcontextprotocol/server-everything@2.5.1"]
+
+[[servers]]
+name = "playwright"
+command = "npx"
+args = ["-y", "@playwright/mcp@0.0.88"]
+
+[[servers]]
+name = "kubernetes"
+command = "npx"
+args = ["-y", "mcp-server-kubernetes@4.2.5"]
+
+[[servers]]
+name = "git"
+command = "uvx"
+args = ["mcp-server-git==2026.12.25"]
+
+[[servers]]
+name = "fetch"
+command = "uvx"
+args = ["mcp-server-fetch==2026.12.25"]
+
+[[servers]]
+name = "time"
+command = "uvx"
+args = ["mcp-server-time==2026.12.25"]

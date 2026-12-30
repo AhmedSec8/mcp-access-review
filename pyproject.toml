@@ -1,6 +1,6 @@
 [project]
 name = "mcp-access-review"
-version = "0.1.3"
+version = "0.2.0"
 description = "Did your AI assistant do only what an employee approved? Checks every change in PostgreSQL, a CRM and mail against the approvals, and guards sensitive MCP actions."
 readme = "README.md"
 license = "MIT"
@@ -22,5 +22,6 @@ packages = ["src/mcp_access_review"]
 
 [dependency-groups]
 dev = [
-    "pytest==8.4.2",
+    "playwright==1.63.0",
+    "pytest==9.2.0",
 ]

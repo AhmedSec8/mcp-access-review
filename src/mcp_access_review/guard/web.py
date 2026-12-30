@@ -14,8 +14,9 @@ import html
 import json
 import os
 import secrets
+from datetime import UTC, datetime
 from typing import Any
-from urllib.parse import quote, urlparse
+from urllib.parse import urlparse
 
 import uvicorn
 from starlette.applications import Starlette
@@ -25,9 +26,11 @@ from starlette.routing import Route
 
 from mcp_access_review.guard.core import Refused
 from mcp_access_review.guard.server import build_guard
+from mcp_access_review.guard.store import WRONG_PASSWORDS
 
 COOKIE = "mar_session"
 LOGIN_COOKIE = "mar_login"
+PER_PAGE = 25
 SECURE = os.environ.get("GUARD_COOKIE_SECURE") == "1"
 
 TEXT = {
@@ -36,7 +39,9 @@ TEXT = {
         "pending": "Waiting for approval", "none": "Nothing is waiting.", "recent": "Recent requests",
         "request": "Request", "operation": "Operation", "requester": "Requested by", "status": "Status",
         "facts": "What will happen, exactly", "approve": "Approve", "reject": "Reject", "signout": "Sign out",
-        "bad_login": "Sign-in failed.", "done": "Saved.", "back": "Back", "lang": "العربية",
+        "bad_login": "Sign-in failed.",
+        "login_note": "After {n} wrong passwords the sign-in of that address stays closed for 15 minutes, also for the right password.",
+        "older": "Older first. Page {p} of {n}, {all} waiting.", "next": "Next page", "previous": "Previous page", "done": "Saved.", "back": "Back", "lang": "العربية",
         "note": "These facts were read by guard from the systems, not taken from the assistant. "
                 "Only this exact action can run, once, before the approval expires.",
         "empty": "(none)",
@@ -46,7 +51,9 @@ TEXT = {
         "pending": "بانتظار الموافقة", "none": "لا يوجد شيء بانتظارك.", "recent": "آخر الطلبات",
         "request": "الطلب", "operation": "العملية", "requester": "طلبه", "status": "الحالة",
         "facts": "ما الذي سيحدث بالضبط", "approve": "موافقة", "reject": "رفض", "signout": "خروج",
-        "bad_login": "فشل تسجيل الدخول.", "done": "تم الحفظ.", "back": "رجوع", "lang": "English",
+        "bad_login": "فشل تسجيل الدخول.",
+        "login_note": "بعد {n} كلمات مرور خاطئة يُغلق دخول ذلك البريد 15 دقيقة، حتى بكلمة المرور الصحيحة.",
+        "older": "الأقدم أولًا. صفحة {p} من {n}، وعدد المنتظر {all}.", "next": "الصفحة التالية", "previous": "الصفحة السابقة", "done": "تم الحفظ.", "back": "رجوع", "lang": "English",
         "note": "هذه الحقائق قرأها guard من الأنظمة نفسها، وليست من كلام المساعد. "
                 "تُنفّذ هذه العملية كما هي فقط، مرة واحدة، قبل انتهاء مدة الموافقة.",
         "empty": "(لا شيء)",
@@ -106,6 +113,12 @@ def _word(code: str, lang: str, field: str = "") -> str:
     return f'<td{name} data-value="{html.escape(code)}">{html.escape(WORDS[lang].get(code, code))}</td>'
 
 
+def _status(row: dict[str, Any]) -> str:
+    """An approval nobody used in time is over, although nobody has tried to use it since."""
+    late = row["status"] == "approved" and row["approval_expires_at"] and row["approval_expires_at"] < datetime.now(UTC)
+    return "expired" if late else row["status"]
+
+
 def _lang(request: Request) -> str:
     lang = request.query_params.get("lang") or request.cookies.get("mar_lang") or "en"
     return lang if lang in TEXT else "en"
@@ -133,7 +146,8 @@ def _headers(resp: Response) -> Response:
         "default-src 'none'; style-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
     )
     resp.headers["X-Content-Type-Options"] = "nosniff"
-    resp.headers["Referrer-Policy"] = "no-referrer"
+    # Not "no-referrer": with it a browser sends "Origin: null" with every form, and _same_origin refuses them all.
+    resp.headers["Referrer-Policy"] = "same-origin"
     resp.headers["Cache-Control"] = "no-store"
     resp.headers["X-Frame-Options"] = "DENY"
     return resp
@@ -178,7 +192,7 @@ def build_app() -> Starlette:
             f'{err}<form method="post" action="/login"><input type="hidden" name="csrf" value="{token}">'
             f'<label for="email">{t["email"]}</label><input id="email" name="email" type="email" autocomplete="username" required>'
             f'<label for="password">{t["password"]}</label><input id="password" name="password" type="password" autocomplete="current-password" required>'
-            f'<p><button type="submit">{t["signin"]}</button></p></form>'
+            f'<p><button type="submit">{t["signin"]}</button></p></form><p><small>{t["login_note"].format(n=WRONG_PASSWORDS)}</small></p>'
         )
         return _headers(_page(request, body, 401 if error else 200, cookies=[(LOGIN_COOKIE, token, 600)]))
 
@@ -219,7 +233,14 @@ def build_app() -> Starlette:
         emp = guard.employee(s["employee"])
         if not emp or not emp.active:
             return _headers(RedirectResponse("/login", status_code=303))
-        rows = store.pending_for_tenant(emp.tenant_id)
+        guard.expire_waiting()
+        asked = request.query_params.get("page", "1")
+        page = max(1, int(asked)) if asked.isascii() and asked.isdigit() and len(asked) < 6 else 1
+        rows, waiting = store.pending_for_tenant(emp.tenant_id, PER_PAGE, (page - 1) * PER_PAGE)
+        pages = max(1, -(-waiting // PER_PAGE))
+        if page > pages:
+            page = pages
+            rows, waiting = store.pending_for_tenant(emp.tenant_id, PER_PAGE, (page - 1) * PER_PAGE)
         items = "".join(
             f'<tr><td><a href="/requests/{html.escape(r["id"])}">{html.escape(r["id"])}</a></td>'
             f'{_word(r["operation"], lang)}<td>{html.escape(r["requester"])}</td></tr>'
@@ -227,9 +248,12 @@ def build_app() -> Starlette:
         )
         pending = (f'<table><tr><th>{t["request"]}</th><th>{t["operation"]}</th><th>{t["requester"]}</th></tr>{items}</table>'
                    if rows else f'<p>{t["none"]}</p>')
+        if pages > 1:
+            links = "".join(f' <a href="/?page={n}">{t[word]}</a>' for n, word in ((page - 1, "previous"), (page + 1, "next")) if 1 <= n <= pages)
+            pending += f'<p>{t["older"].format(p=page, n=pages, all=waiting)}{links}</p>'
         recent = "".join(
             f'<tr><td><a href="/requests/{html.escape(r["id"])}">{html.escape(r["id"])}</a></td>'
-            f'{_word(r["operation"], lang)}{_word(r["status"], lang)}</tr>'
+            f'{_word(r["operation"], lang)}{_word(_status(r), lang)}</tr>'
             for r in store.recent_for_tenant(emp.tenant_id)
         )
         body = (
@@ -241,13 +265,14 @@ def build_app() -> Starlette:
         )
         return _headers(_page(request, body))
 
-    async def detail(request: Request) -> Response:
+    async def detail(request: Request, refused: str = "") -> Response:
         s = current(request)
         if not s:
             return _headers(RedirectResponse("/login", status_code=303))
         lang = _lang(request)
         t = TEXT[lang]
         emp = guard.employee(s["employee"])
+        guard.expire_waiting()
         row = store.get(request.path_params["rid"])
         if not emp or not emp.active or not row or row["tenant_id"] != emp.tenant_id:
             return _headers(_page(request, "<p>404</p>", 404))
@@ -265,16 +290,16 @@ def build_app() -> Starlette:
                 for act in ("approve", "reject")
             )
         msg = f'<p class="msg">{t["done"]}</p>' if request.query_params.get("done") else ""
-        err = f'<p class="err">{html.escape(request.query_params["error"])}</p>' if request.query_params.get("error") else ""
+        err = f'<p class="err">{html.escape(refused)}</p>' if refused else ""
         body = (
             f'{msg}{err}<h2>{t["request"]} {html.escape(row["id"])}</h2>'
             f'<table><tr><th>{t["operation"]}</th>{_word(row["operation"], lang, "operation")}</tr>'
             f'<tr><th>{t["requester"]}</th><td>{html.escape(row["requester"])}</td></tr>'
-            f'<tr><th>{t["status"]}</th>{_word(row["status"], lang, "status")}</tr></table>'
+            f'<tr><th>{t["status"]}</th>{_word(_status(row), lang, "status")}</tr></table>'
             f'<h2>{t["facts"]}</h2><p class="note">{t["note"]}</p><table>{rows_html}</table><p>{actions}</p>'
             f'<p><a href="/">{t["back"]}</a></p>'
         )
-        return _headers(_page(request, body))
+        return _headers(_page(request, body, 409 if refused else 200))
 
     async def decide(request: Request) -> Response:
         s = current(request)
@@ -291,7 +316,8 @@ def build_app() -> Starlette:
             else:
                 return _headers(Response("not found", status_code=404))
         except Refused as e:
-            return _headers(RedirectResponse(f"/requests/{rid}?error={quote(str(e))}", status_code=303))
+            store.event(rid if store.get(rid) else None, s["employee"], "refused_decision", {"decision": act, "reason": str(e)})
+            return await detail(request, refused=str(e))
         return _headers(RedirectResponse(f"/requests/{rid}?done=1", status_code=303))
 
     return Starlette(routes=[

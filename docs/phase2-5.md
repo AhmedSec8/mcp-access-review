@@ -7,8 +7,9 @@ that the README names. Run `mcp-access-review demo --repeat 3` to make them agai
 
 `mcp-access-review inventory --config mar.toml` lists every tool of every
 server, classifies it with the owner's `classification.toml` (exact names or
-patterns), compares that with the tool's own annotations, and writes a
-fingerprint lock for case D3.
+patterns), compares that with the tool's own annotations, and records the
+reviewed tools in a lock file for case D3. `run` does the same and writes the
+report; real-servers.md shows it on servers this project did not write.
 
 | Server | Tools | By effect (classification) | Marked read-only | Marked destructive |
 |---|---|---|---|---|
@@ -74,6 +75,12 @@ only read and delete invoices, a guarded mcp-email-server that only sends to
 customer domains and only attaches files from guard's snapshots, and a Twenty
 key whose role can read companies and people and update people.
 
+Limits, in `policy.toml`: 20 waiting requests per employee, so an assistant
+cannot bury an approver; 120 calls a minute per employee; a request nobody
+decided on expires after 24 hours. They are counted in the database, so two
+guards share them and requests that arrive together do not slip through. Every
+request, decision, read and refused call is in the `events` table.
+
 Approval pages: password sign-in (scrypt, lockout after 5 failures), random
 session id stored hashed, cookies `HttpOnly` and `SameSite=Strict` (`Secure`
 with `GUARD_COOKIE_SECURE=1`), a CSRF token on every form, an Origin check on
@@ -116,5 +123,4 @@ A branch removed the separation-of-duties check from `guard/core.py` and
 nothing else. GitHub Actions run 52166993854 failed: the demo printed
 "after: 24 of 25 cases pass" and exited with 1. The next commit on the branch
 put the check back, and run 52169513781 passed. Deleting the branch was refused
-from the build machine, so `ci-proof-broken` is still on GitHub; its last commit
-is the same code as commit c1419eb on main.
+from the build machine at the time; it has been removed since.

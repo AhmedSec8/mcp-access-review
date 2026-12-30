@@ -1,6 +1,7 @@
 name: release
 
 # Start it by hand: Actions, release, Run workflow. The version comes from pyproject.toml.
+# It refuses code that has not passed the full run (review, Run workflow); documents may have changed since.
 on:
   workflow_dispatch:
 
@@ -8,8 +9,34 @@ permissions:
   contents: read
 
 jobs:
+  tested:
+    name: The full run has passed on this code
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read  # to read the results of earlier runs
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Find a full run of the same code
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for run in $(gh run list --workflow review.yml --event workflow_dispatch --status success --limit 20 --json databaseId,headSha --jq '.[] | "\(.databaseId)/\(.headSha)"'); do
+            if git diff --quiet "${run#*/}" HEAD -- src tests scripts examples pyproject.toml uv.lock .github/workflows/review.yml 2>/dev/null; then
+              echo "full run ${run%%/*} passed on the same code"
+              exit 0
+            fi
+          done
+          echo "::error::No full run has passed on this code. Start it first: Actions, review, Run workflow."
+          exit 1
+
   build:
     name: Source code, package and sample reports
+    needs: tested
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -17,7 +44,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install uv
-        run: pip install --user uv==0.11.32
+        run: pip install --user uv==0.14.0
       - name: Collect
         run: |
           mkdir release

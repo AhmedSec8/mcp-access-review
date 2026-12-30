@@ -34,7 +34,7 @@ def test_both_instances_claim_when_the_lock_is_off(late):
     s = _store()
     rid = "race-" + uuid.uuid4().hex[:10]
     s.create_request({"id": rid, "tenant_id": "t", "requester": "r", "operation": "send_invoice", "params": {},
-                      "facts": {}, "facts_hash": "h"})
+                      "facts": {}, "facts_hash": "h"}, 100)
     with s.conn() as c:
         c.execute("UPDATE requests SET status = 'approved' WHERE id = %s", (rid,))
     got = {}

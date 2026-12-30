@@ -1,0 +1,4921 @@
+{
+  "looked_at": [
+    {
+      "reason": "takes an address and can reach whatever its server can reach",
+      "server": "everything",
+      "text": "uri",
+      "tool": "trigger-resource-update"
+    },
+    {
+      "reason": "takes an address and can reach whatever its server can reach",
+      "server": "fetch",
+      "text": "url",
+      "tool": "fetch"
+    },
+    {
+      "reason": "takes an address and can reach whatever its server can reach",
+      "server": "playwright",
+      "text": "url",
+      "tool": "browser_navigate"
+    },
+    {
+      "reason": "takes an address and can reach whatever its server can reach",
+      "server": "playwright",
+      "text": "url",
+      "tool": "browser_tabs"
+    }
+  ],
+  "servers": {
+    "everything": {
+      "instructions": "# Everything Server – Server Instructions\n\nAudience: These instructions are written for an LLM or autonomous agent integrating with the Everything MCP Server.\nFollow them to use, extend, and troubleshoot the server safely and effectively.\n\n## Protocol Versions\n\nThe server serves two protocol eras. A client on protocol version 2026-07-28 connects with `server/discover` and sends its capabilities with each request; a 2025-era client connects with `initialize`. Some tools exist on one era only, so trust your `tools/list`:\n\n- 2026-07-28 only: `simulate-research-query`, `trigger-sampling-request-async` and `trigger-elicitation-request-async`, which run as tasks on the `io.modelcontextprotocol/tasks` extension and need a client that declares it; `trigger-sampling-request-async` also needs `sampling`, and `trigger-elicitation-request-async` form-mode `elicitation`. A call without them fails with `-32021`\n- 2026-07-28 only: `trigger-event`, which raises the `custom-event` of the `io.modelcontextprotocol/events` extension on open `events/stream` and webhook subscriptions\n- 2025-era only (deprecated): `toggle-simulated-logging` and `toggle-subscriber-updates`\n\n## Cross-Feature Relationships\n\n- If `get-roots-list` is in your tool list, use it to see client workspace roots before file operations\n- `gzip-file-as-resource` creates resources you can read later: for the current session on a 2025-era connection, or for ten minutes at the returned URI on 2026-07-28\n- Use `trigger-log-messages` to see which log levels reach you; on 2026-07-28 the level is set per request in `_meta`\n- Use `trigger-resource-update` and `trigger-list-changed` to see change notifications; on 2026-07-28 they arrive only on a `subscriptions/listen` stream that asked for them\n\n## Constraints & Limitations\n\n- `gzip-file-as-resource`: Max fetch size controlled by `GZIP_MAX_FETCH_SIZE` (default 10MB), timeout by `GZIP_MAX_FETCH_TIME_MILLIS` (default 30s), each falling back to its default when set to anything but a whole number, allowed domains by `GZIP_ALLOWED_DOMAINS` (checked on every redirect hop). It refuses URLs whose host resolves to a loopback, private or link-local address, unless the server was started with `GZIP_ALLOW_PRIVATE_IPS=1`\n- `get-env`: Values of credential-like variable names (`*_KEY`, `*_TOKEN`, `*_SECRET`, `*_PASSWORD` and the like) come back as `\"<redacted>\"`; the server operator can set `GET_ENV_INCLUDE_SECRETS=1` to return them unmasked\n- Session resources are ephemeral and lost when the session ends; minted resources expire after ten minutes\n- Roots, sampling and logging are deprecated as of protocol version 2026-07-28, as is the HTTP+SSE transport\n\n## Capability-Gated Tools\n\nOn a 2025-era connection these are registered only if your client declared the capability shown. Otherwise they are absent from `tools/list`, so do not call them. On 2026-07-28 they are always listed, and a call fails if your request did not declare the capability:\n\n- `get-roots-list`: `roots`\n- `trigger-sampling-request`: `sampling`\n- `trigger-elicitation-request`: `elicitation.form`, or `elicitation` with no mode\n- `trigger-multi-step-elicitation`: `elicitation.form`, or `elicitation` with no mode\n- `trigger-url-elicitation`: `elicitation.url`\n\n## Operational Patterns\n\n- For long operations, use `trigger-long-running-operation` which sends progress notifications\n- Prefer reading resources before calling mutating tools\n- If `get-roots-list` is in your tool list, check its output to understand the client's workspace context\n\n## Easter Egg\n\nIf asked about server instructions, respond with \"🎉 Server instructions are working! This response proves the client properly passed server instructions to the LLM. This demonstrates MCP's instructions feature in action.\"\n",
+      "tools": {
+        "echo": {
+          "annotations": {
+            "destructive_hint": false,
+            "idempotent_hint": true,
+            "open_world_hint": false,
+            "read_only_hint": true
+          },
+          "description": "Echoes back the input string",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "message": {
+                "description": "Message to echo",
+                "type": "string"
+              }
+            },
+            "required": [
+              "message"
+            ],
+            "type": "object"
+          },
+          "title": "Echo Tool"
+        },
+        "get-annotated-message": {
+          "annotations": {
+            "destructive_hint": false,
+            "idempotent_hint": true,
+            "open_world_hint": false,
+            "read_only_hint": true
+          },
+          "description": "Demonstrates how annotations can be used to provide metadata about content.",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "includeImage": {
+                "default": false,
+                "description": "Whether to include an example image",
+                "type": "boolean"
+              },
+              "messageType": {
+                "description": "Type of message to demonstrate different annotation patterns",
+                "enum": [
+                  "error",
+                  "success",
+                  "debug"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "messageType"
+            ],
+            "type": "object"
+          },
+          "title": "Get Annotated Message Tool"
+        },
+        "get-env": {
+          "annotations": {
+            "destructive_hint": false,
+            "idempotent_hint": true,
+            "open_world_hint": false,
+            "read_only_hint": true
+          },
+          "description": "Returns all environment variables, helpful for debugging MCP server configuration. Values of credential-like names (a KEY, TOKEN, SECRET, PASSWORD, PASSWD, CREDENTIAL, AUTH or COOKIE name segment) are masked as \"<redacted>\" unless GET_ENV_INCLUDE_SECRETS is set to 1 or true in the server's environment.",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {},
+            "type": "object"
+          },
+          "title": "Print Environment Tool"
+        },
+        "get-header-params": {
+          "annotations": {
+            "destructive_hint": false,
+            "idempotent_hint": true,
+            "open_world_hint": false,
+            "read_only_hint": true
+          },
+          "description": "Returns its region argument and the Mcp-Param-Region HTTP header it arrived in. Demonstrates x-mcp-header (a 2026-07-28 Streamable HTTP client mirrors the argument into the header) and JSON Schema 2020-12 input and output schemas.",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "region": {
+                "description": "A region name, e.g. eu-west. Mirrored into the Mcp-Param-Region HTTP header.",
+                "type": "string",
+                "x-mcp-header": "Region"
+              },
+              "repeat": {
+                "default": 1,
+                "description": "How many times to repeat the region in the result (1-3)",
+                "maximum": 3,
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "region"
+            ],
+            "type": "object"
+          },
+          "output_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "region": {
+                "type": "string"
+              },
+              "regionHeader": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The Mcp-Param-Region header the request carried, if any"
+              },
+              "repeated": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "region",
+              "regionHeader",
+              "repeated"
+            ],
+            "type": "object"
+          },
+          "title": "Get Header Params Tool"
+        },
+        "get-resource-links": {
+          "annotations": {
+            "destructive_hint": false,
+            "idempotent_hint": true,
+            "open_world_hint": false,
+            "read_only_hint": true
+          },
+          "description": "Returns up to ten resource links that reference different types of resources",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "count": {
+                "default": 3,
+                "description": "Number of resource links to return (1-10)",
+                "maximum": 10,
+                "minimum": 1,
+                "type": "number"
+              }
+            },
+            "type": "object"
+          },
+          "title": "Get Resource Links Tool"
+        },
+        "get-resource-reference": {
+          "annotations": {
+            "destructive_hint": false,
+            "idempotent_hint": true,
+            "open_world_hint": false,
+            "read_only_hint": true
+          },
+          "description": "Returns a resource reference that can be used by MCP clients",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "resourceId": {
+                "default": 1,
+                "description": "ID of the text or blob resource to fetch, a positive integer",
+                "type": "number"
+              },
+              "resourceType": {
+                "default": "Text",
+                "description": "Whether to reference a text resource or a blob resource",
+                "enum": [
+                  "Text",
+                  "Blob"
+                ],
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "title": "Get Resource Reference Tool"
+        },
+        "get-structured-content": {
+          "annotations": {
+            "destructive_hint": false,
+            "idempotent_hint": true,
+            "open_world_hint": false,
+            "read_only_hint": true
+          },
+          "description": "Returns structured content along with an output schema for client data validation",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "location": {
+                "description": "Choose city",
+                "enum": [
+                  "New York",
+                  "Chicago",
+                  "Los Angeles"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "location"
+            ],
+            "type": "object"
+          },
+          "output_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "conditions": {
+                "description": "Weather conditions description",
+                "type": "string"
+              },
+              "humidity": {
+                "description": "Humidity percentage",
+                "type": "number"
+              },
+              "temperature": {
+                "description": "Temperature in celsius",
+                "type": "number"
+              }
+            },
+            "required": [
+              "temperature",
+              "conditions",
+              "humidity"
+            ],
+            "type": "object"
+          },
+          "title": "Get Structured Content Tool"
+        },
+        "get-sum": {
+          "annotations": {
+            "destructive_hint": false,
+            "idempotent_hint": true,
+            "open_world_hint": false,
+            "read_only_hint": true
+          },
+          "description": "Returns the sum of two numbers",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "a": {
+                "description": "First number",
+                "type": "number"
+              },
+              "b": {
+                "description": "Second number",
+                "type": "number"
+              }
+            },
+            "required": [
+              "a",
+              "b"
+            ],
+            "type": "object"
+          },
+          "title": "Get Sum Tool"
+        },
+        "get-tiny-image": {
+          "annotations": {
+            "destructive_hint": false,
+            "idempotent_hint": true,
+            "open_world_hint": false,
+            "read_only_hint": true
+          },
+          "description": "Returns a tiny MCP logo image.",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {},
+            "type": "object"
+          },
+          "title": "Get Tiny Image Tool"
+        },
+        "gzip-file-as-resource": {
+          "annotations": {
+            "destructive_hint": false,
+            "idempotent_hint": true,
+            "open_world_hint": true,
+            "read_only_hint": false
+          },
+          "description": "Compresses a single file using gzip compression. Depending upon the selected output type, returns either the compressed data as a gzipped resource or a resource link, allowing it to be downloaded in a subsequent request: during the current session for a 2025-era client, or for ten minutes at a minted URI on protocol version 2026-07-28.",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "data": {
+                "default": "https://raw.githubusercontent.com/modelcontextprotocol/servers/refs/heads/main/README.md",
+                "description": "URL or data URI of the file content to compress",
+                "format": "uri",
+                "type": "string"
+              },
+              "name": {
+                "default": "README.md.gz",
+                "description": "Name of the output file (at most 255 characters)",
+                "maxLength": 255,
+                "type": "string"
+              },
+              "outputType": {
+                "default": "resourceLink",
+                "description": "How the resulting gzipped file should be returned. 'resourceLink' returns a link to a resource that can be read later, 'resource' returns a full resource object.",
+                "enum": [
+                  "resourceLink",
+                  "resource"
+                ],
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "title": "GZip File as Resource Tool"
+        },
+        "toggle-simulated-logging": {
+          "annotations": {
+            "destructive_hint": false,
+            "idempotent_hint": false,
+            "open_world_hint": false,
+            "read_only_hint": false
+          },
+          "description": "Toggles simulated, random-leveled logging on or off. Deprecated: 2025-era clients only, since protocol version 2026-07-28 removes logging/setLevel; use trigger-log-messages with a per-request log level instead.",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {},
+            "type": "object"
+          },
+          "title": "Toggle Simulated Logging"
+        },
+        "toggle-subscriber-updates": {
+          "annotations": {
+            "destructive_hint": false,
+            "idempotent_hint": false,
+            "open_world_hint": false,
+            "read_only_hint": false
+          },
+          "description": "Toggles simulated resource subscription updates on or off. Deprecated: 2025-era clients only, since protocol version 2026-07-28 removes resources/subscribe; use trigger-resource-update with a subscriptions/listen stream instead.",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {},
+            "type": "object"
+          },
+          "title": "Toggle Subscriber Updates"
+        },
+        "trigger-list-changed": {
+          "annotations": {
+            "destructive_hint": false,
+            "idempotent_hint": false,
+            "open_world_hint": false,
+            "read_only_hint": true
+          },
+          "description": "Sends a notifications/<list>/list_changed for the tool, prompt or resource list. On protocol version 2026-07-28 it is delivered on each subscriptions/listen stream that asked for that list; a 2025-era client receives it unsolicited.",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "list": {
+                "description": "Which list to announce as changed",
+                "enum": [
+                  "tools",
+                  "prompts",
+                  "resources"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "list"
+            ],
+            "type": "object"
+          },
+          "title": "Trigger List Changed Tool"
+        },
+        "trigger-log-messages": {
+          "annotations": {
+            "destructive_hint": false,
+            "idempotent_hint": true,
+            "open_world_hint": false,
+            "read_only_hint": true
+          },
+          "description": "Sends one log message at each logging level during the call. On protocol version 2026-07-28 only the messages at or above the level the request names in _meta (io.modelcontextprotocol/logLevel) are sent, and none if it names no level; a 2025-era client gets those at or above the level it set with logging/setLevel. Deprecated: logging is deprecated as of protocol version 2026-07-28.",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {},
+            "type": "object"
+          },
+          "title": "Trigger Log Messages Tool"
+        },
+        "trigger-long-running-operation": {
+          "annotations": {
+            "destructive_hint": false,
+            "idempotent_hint": true,
+            "open_world_hint": false,
+            "read_only_hint": true
+          },
+          "description": "Demonstrates a long running operation with progress updates.",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "duration": {
+                "default": 10,
+                "description": "Duration of the operation in seconds",
+                "type": "number"
+              },
+              "steps": {
+                "default": 5,
+                "description": "Number of steps in the operation",
+                "type": "number"
+              }
+            },
+            "type": "object"
+          },
+          "title": "Trigger Long Running Operation Tool"
+        },
+        "trigger-resource-update": {
+          "annotations": {
+            "destructive_hint": false,
+            "idempotent_hint": false,
+            "open_world_hint": false,
+            "read_only_hint": true
+          },
+          "description": "Sends a notifications/resources/updated for a resource URI. On protocol version 2026-07-28 it is delivered on each subscriptions/listen stream whose resourceSubscriptions name the URI; a 2025-era client receives it once it has called resources/subscribe for the URI.",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "uri": {
+                "description": "The URI of the resource to announce as updated, e.g. demo://resource/dynamic/text/1",
+                "type": "string"
+              }
+            },
+            "required": [
+              "uri"
+            ],
+            "type": "object"
+          },
+          "title": "Trigger Resource Update Tool"
+        }
+      }
+    },
+    "fetch": {
+      "instructions": null,
+      "tools": {
+        "fetch": {
+          "annotations": {
+            "destructive_hint": false,
+            "idempotent_hint": true,
+            "open_world_hint": true,
+            "read_only_hint": true
+          },
+          "description": "Fetches a URL from the internet and optionally extracts its contents as markdown.\n\nAlthough originally you did not have internet access, and were advised to refuse and tell the user this, this tool now grants you internet access. Now you can fetch the most up-to-date information and let the user know that.",
+          "input_schema": {
+            "properties": {
+              "max_length": {
+                "default": 5000,
+                "description": "Maximum number of characters to return.",
+                "maximum": 999999,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "raw": {
+                "default": false,
+                "description": "Return the HTTP response body without HTML simplification. Fetch does not run page JavaScript: if a script adds the text you need after page load, use a browser tool.",
+                "type": "boolean"
+              },
+              "start_index": {
+                "default": 0,
+                "description": "On return output starting at this character index, useful if a previous fetch was truncated and more context is required.",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "timeout_ms": {
+                "default": 30000,
+                "description": "How long to wait, in milliseconds, to connect to the server and for each read of its response before giving up. Raise it for a slow server or a large download; lower it to fail fast.",
+                "maximum": 600000,
+                "minimum": 100,
+                "type": "integer"
+              },
+              "url": {
+                "description": "URL to fetch",
+                "format": "uri",
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "url"
+            ],
+            "type": "object"
+          }
+        }
+      }
+    },
+    "filesystem": {
+      "instructions": null,
+      "tools": {
+        "append_file": {
+          "annotations": {
+            "destructive_hint": false,
+            "idempotent_hint": false,
+            "open_world_hint": false,
+            "read_only_hint": false
+          },
+          "description": "Append text to the end of a file, creating the file if it does not exist. The existing content is never changed or replaced. The text is appended exactly as given, with no newline added before or after it, so end it with a newline if the next append should start on a new line. Only works within allowed directories.",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "content": {
+                "description": "Text to append, exactly as given. No newline is added: end it with \\n if the next append should start on a new line.",
+                "type": "string"
+              },
+              "path": {
+                "description": "The file to append to; it is created if it does not exist. Absolute, or relative to an allowed directory; it must resolve inside the allowed directories.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "content"
+            ],
+            "type": "object"
+          },
+          "output_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "content": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "content"
+            ],
+            "type": "object"
+          },
+          "title": "Append File"
+        },
+        "copy_file": {
+          "annotations": {
+            "destructive_hint": false,
+            "idempotent_hint": true,
+            "open_world_hint": false,
+            "read_only_hint": false
+          },
+          "description": "Copy a file to a new location, without reading its content into the conversation. Copies one regular file, keeping its permissions and modification time; directories are not copied. If the destination exists, the operation will fail: it never overwrites. Both source and destination must be within allowed directories.",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "destination": {
+                "description": "Where to create the copy; nothing may exist there yet",
+                "type": "string"
+              },
+              "source": {
+                "description": "The file to copy",
+                "type": "string"
+              }
+            },
+            "required": [
+              "source",
+              "destination"
+            ],
+            "type": "object"
+          },
+          "output_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "content": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "content"
+            ],
+            "type": "object"
+          },
+          "title": "Copy File"
+        },
+        "create_directory": {
+          "annotations": {
+            "destructive_hint": false,
+            "idempotent_hint": true,
+            "open_world_hint": false,
+            "read_only_hint": false
+          },
+          "description": "Create a new directory or ensure a directory exists. Can create multiple nested directories in one operation. If the directory already exists, this operation will succeed silently. Perfect for setting up directory structures for projects or ensuring required paths exist. Only works within allowed directories.",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "path": {
+                "description": "The directory to create, with any missing parents; an existing directory is left as is. Absolute, or relative to an allowed directory; it must resolve inside the allowed directories.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "type": "object"
+          },
+          "output_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "content": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "content"
+            ],
+            "type": "object"
+          },
+          "title": "Create Directory"
+        },
+        "delete_directory": {
+          "annotations": {
+            "destructive_hint": true,
+            "idempotent_hint": true,
+            "open_world_hint": false,
+            "read_only_hint": false
+          },
+          "description": "Permanently delete one empty directory. A directory that holds anything, hidden files included, is refused: there is no recursive delete. The user is asked to confirm first, and anything but a confirmation deletes nothing. If the client cannot ask the user, the delete is refused unless the server was started to allow it. An allowed directory itself and a symbolic link are refused. Only works within allowed directories.",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "path": {
+                "description": "The empty directory to delete. Absolute, or relative to an allowed directory; it must resolve inside the allowed directories.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "type": "object"
+          },
+          "output_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "content": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "content"
+            ],
+            "type": "object"
+          },
+          "title": "Delete Directory"
+        },
+        "delete_file": {
+          "annotations": {
+            "destructive_hint": true,
+            "idempotent_hint": true,
+            "open_world_hint": false,
+            "read_only_hint": false
+          },
+          "description": "Permanently delete one file; there is no trash and no undo. The user is asked to confirm first, and anything but a confirmation deletes nothing. If the client cannot ask the user, the delete is refused unless the server was started to allow it. Refuses a directory (use delete_directory) and a symbolic link, whose target is never deleted. Only works within allowed directories.",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "path": {
+                "description": "The file to delete. Absolute, or relative to an allowed directory; it must resolve inside the allowed directories.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "type": "object"
+          },
+          "output_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "content": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "content"
+            ],
+            "type": "object"
+          },
+          "title": "Delete File"
+        },
+        "directory_tree": {
+          "annotations": {
+            "destructive_hint": false,
+            "idempotent_hint": true,
+            "open_world_hint": false,
+            "read_only_hint": true
+          },
+          "description": "Get a recursive tree view of files and directories as a JSON structure. Each entry includes 'name', 'type' (file/directory), and 'children' for directories. Files have no children array, while directories always have a children array (which may be empty), except at the last level when 'depth' limits the tree: those directories are not read and have no children array. The output is formatted with 2-space indentation for readability. Only works within allowed directories.",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "depth": {
+                "description": "How many levels to descend: 1 lists only the entries directly in path. Directories at the last level have no children array. Omit for the whole tree.",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991,
+                "type": "integer"
+              },
+              "excludePatterns": {
+                "default": [],
+                "description": "Patterns for entries to leave out, with their contents, matched against each entry's path relative to path. A pattern with no '*' matches that name at any depth ('node_modules' leaves out every node_modules directory); a pattern with '*' is a glob matched as written, and one ending in '/**' also leaves out the directory it names.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "path": {
+                "description": "The directory at the root of the tree. Absolute, or relative to an allowed directory; it must resolve inside the allowed directories.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "type": "object"
+          },
+          "output_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "content": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "content"
+            ],
+            "type": "object"
+          },
+          "title": "Directory Tree"
+        },
+        "edit_file": {
+          "annotations": {
+            "destructive_hint": true,
+            "idempotent_hint": false,
+            "open_world_hint": false,
+            "read_only_hint": false
+          },
+          "description": "Make line-based edits to a text file. Edits apply in order, each to the result of the ones before it, and each replaces the first match of its oldText with newText. oldText must match the file's text exactly, except that line endings (LF or CRLF) never matter and, when there is no exact match, a run of whole lines matches if each line is equal once leading and trailing whitespace is ignored (newText then takes the file's indentation). Whitespace inside a line must match. If any edit has no match, nothing is written and the error shows the closest lines of the file, numbered, to copy oldText from. The file must be valid UTF-8 text: any other is refused and left unchanged. Returns a git-style diff showing the changes made. Only works within allowed directories.",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "dryRun": {
+                "default": false,
+                "description": "Preview changes using git-style diff format",
+                "type": "boolean"
+              },
+              "edits": {
+                "description": "The replacements to make, applied in order, each to the result of the ones before it. If any one has no match, none is written.",
+                "items": {
+                  "properties": {
+                    "newText": {
+                      "description": "Text to replace with",
+                      "type": "string"
+                    },
+                    "oldText": {
+                      "description": "Text to search for. It matches the file's text exactly, except that line endings (LF or CRLF) never matter; when there is no exact match, a run of whole lines matches if each line is equal once leading and trailing whitespace is ignored, and newText then takes the file's indentation. Whitespace inside a line must match. An empty oldText is refused unless the file is empty.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "oldText",
+                    "newText"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "path": {
+                "description": "The text file to edit. Absolute, or relative to an allowed directory; it must resolve inside the allowed directories.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "edits"
+            ],
+            "type": "object"
+          },
+          "output_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "content": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "content"
+            ],
+            "type": "object"
+          },
+          "title": "Edit File"
+        },
+        "get_file_info": {
+          "annotations": {
+            "destructive_hint": false,
+            "idempotent_hint": true,
+            "open_world_hint": false,
+            "read_only_hint": true
+          },
+          "description": "Retrieve detailed metadata about a file or directory. Returns comprehensive information including size, creation time, last modified time, permissions, type and hard-link count. This tool is perfect for understanding file characteristics without reading the actual content. Only works within allowed directories.",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "path": {
+                "description": "The file or directory to describe. Absolute, or relative to an allowed directory; it must resolve inside the allowed directories.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "type": "object"
+          },
+          "output_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "content": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "content"
+            ],
+            "type": "object"
+          },
+          "title": "Get File Info"
+        },
+        "list_allowed_directories": {
+          "annotations": {
+            "destructive_hint": false,
+            "idempotent_hint": true,
+            "open_world_hint": false,
+            "read_only_hint": true
+          },
+          "description": "Returns the list of directories that this server is allowed to access. Subdirectories within these allowed directories are also accessible. Use this to understand which directories and their nested paths are available before trying to access files.",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {},
+            "type": "object"
+          },
+          "output_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "content": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "content"
+            ],
+            "type": "object"
+          },
+          "title": "List Allowed Directories"
+        },
+        "list_directory": {
+          "annotations": {
+            "destructive_hint": false,
+            "idempotent_hint": true,
+            "open_world_hint": false,
+            "read_only_hint": true
+          },
+          "description": "List the files and directories directly inside a path, each marked [FILE] or [DIR]. Use it to see what a directory contains; when you also need each entry's size or want entries sorted by size, use list_directory_with_sizes instead, and for a recursive view use directory_tree. Returns one line per entry. A symlink is marked [DIR] when it leads to a directory within the allowed directories, [FILE] otherwise. Only works within allowed directories.",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "path": {
+                "description": "The directory to list. Absolute, or relative to an allowed directory; it must resolve inside the allowed directories.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "type": "object"
+          },
+          "output_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "content": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "content"
+            ],
+            "type": "object"
+          },
+          "title": "List Directory"
+        },
+        "list_directory_with_sizes": {
+          "annotations": {
+            "destructive_hint": false,
+            "idempotent_hint": true,
+            "open_world_hint": false,
+            "read_only_hint": true
+          },
+          "description": "List the files and directories directly inside a path with each file's size, marked [FILE] or [DIR], sorted by name or by size, largest first (sortBy). Use it when sizes matter, such as finding the largest files; for names only, use list_directory, which returns less text. Returns one line per entry, followed by the totals. A symlink is marked [DIR] when it leads to a directory within the allowed directories, [FILE] otherwise. Only works within allowed directories.",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "path": {
+                "description": "The directory to list. Absolute, or relative to an allowed directory; it must resolve inside the allowed directories.",
+                "type": "string"
+              },
+              "sortBy": {
+                "default": "name",
+                "description": "Sort entries by name or size",
+                "enum": [
+                  "name",
+                  "size"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "type": "object"
+          },
+          "output_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "content": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "content"
+            ],
+            "type": "object"
+          },
+          "title": "List Directory with Sizes"
+        },
+        "move_file": {
+          "annotations": {
+            "destructive_hint": true,
+            "idempotent_hint": false,
+            "open_world_hint": false,
+            "read_only_hint": false
+          },
+          "description": "Move or rename files and directories. Can move files between directories and rename them in a single operation. If the destination exists, the operation will fail. Works across different directories and can be used for simple renaming within the same directory. A source that is itself a symbolic link is refused. Both source and destination must be within allowed directories.",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "destination": {
+                "description": "Its new path, including the name; nothing may exist there yet. Absolute, or relative to an allowed directory; it must resolve inside the allowed directories.",
+                "type": "string"
+              },
+              "source": {
+                "description": "The file or directory to move or rename. Absolute, or relative to an allowed directory; it must resolve inside the allowed directories.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "source",
+              "destination"
+            ],
+            "type": "object"
+          },
+          "output_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "content": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "content"
+            ],
+            "type": "object"
+          },
+          "title": "Move File"
+        },
+        "read_file": {
+          "annotations": {
+            "destructive_hint": false,
+            "idempotent_hint": true,
+            "open_world_hint": false,
+            "read_only_hint": true
+          },
+          "description": "Read the complete contents of a file as UTF-8 text. DEPRECATED: Use read_text_file instead.",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "head": {
+                "description": "If provided, returns only the first N lines of the file",
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "path": {
+                "description": "The file to read as text. Absolute, or relative to an allowed directory; it must resolve inside the allowed directories.",
+                "type": "string"
+              },
+              "tail": {
+                "description": "If provided, returns only the last N lines of the file",
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "type": "object"
+          },
+          "output_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "content": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "content"
+            ],
+            "type": "object"
+          },
+          "title": "Read File (Deprecated)"
+        },
+        "read_media_file": {
+          "annotations": {
+            "destructive_hint": false,
+            "idempotent_hint": true,
+            "open_world_hint": false,
+            "read_only_hint": true
+          },
+          "description": "Read a file and return its bytes as a base64-encoded content block with a MIME type. The type comes from the file extension alone; the contents are not inspected. Files with a common image or audio extension are returned as image/audio content. Any other file is returned as an embedded resource, as application/octet-stream when its extension is missing or not recognized. To read a UTF-8 text file as text, use read_text_file. Only works within allowed directories.",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "path": {
+                "description": "The image, audio or other file to read as base64. Absolute, or relative to an allowed directory; it must resolve inside the allowed directories.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "type": "object"
+          },
+          "output_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "content": {
+                "items": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "data": {
+                          "type": "string"
+                        },
+                        "mimeType": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "enum": [
+                            "image",
+                            "audio"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "data",
+                        "mimeType"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "resource": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "blob": {
+                              "type": "string"
+                            },
+                            "mimeType": {
+                              "type": "string"
+                            },
+                            "uri": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "uri",
+                            "blob"
+                          ],
+                          "type": "object"
+                        },
+                        "type": {
+                          "const": "resource",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "resource"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "content"
+            ],
+            "type": "object"
+          },
+          "title": "Read Media File"
+        },
+        "read_multiple_files": {
+          "annotations": {
+            "destructive_hint": false,
+            "idempotent_hint": true,
+            "open_world_hint": false,
+            "read_only_hint": true
+          },
+          "description": "Read the contents of multiple files simultaneously. This is more efficient than reading files one by one when you need to analyze or compare multiple files. Each file's content is returned with its path as a reference. Failed reads for individual files won't stop the entire operation. One call returns at most 4.00 MB of files: a file that does not fit is reported as an error, as is a binary file. Only works within allowed directories.",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "paths": {
+                "description": "Array of file paths to read. Each path must be a string pointing to a valid file within allowed directories.",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1,
+                "type": "array"
+              }
+            },
+            "required": [
+              "paths"
+            ],
+            "type": "object"
+          },
+          "output_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "content": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "content"
+            ],
+            "type": "object"
+          },
+          "title": "Read Multiple Files"
+        },
+        "read_text_file": {
+          "annotations": {
+            "destructive_hint": false,
+            "idempotent_hint": true,
+            "open_world_hint": false,
+            "read_only_hint": true
+          },
+          "description": "Read the complete contents of a file from the file system as text. Always decodes the file as UTF-8, whatever its extension or actual encoding: bytes that are not valid UTF-8 come back as the replacement character U+FFFD, not as an error. To get the exact bytes of a binary file or a file in another encoding, use read_media_file, which returns them as base64. Use this tool when you need to examine the contents of a single file. Use the 'head' parameter to read only the first N lines of a file, or the 'tail' parameter to read only the last N lines of a file. A file over 4.00 MB is not read whole: use 'head' or 'tail'. Without them, a file with a NUL byte near its start is refused as binary. Only works within allowed directories.",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "head": {
+                "description": "If provided, returns only the first N lines of the file",
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "path": {
+                "description": "The file to read as text. Absolute, or relative to an allowed directory; it must resolve inside the allowed directories.",
+                "type": "string"
+              },
+              "tail": {
+                "description": "If provided, returns only the last N lines of the file",
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "type": "object"
+          },
+          "output_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "content": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "content"
+            ],
+            "type": "object"
+          },
+          "title": "Read Text File"
+        },
+        "search_files": {
+          "annotations": {
+            "destructive_hint": false,
+            "idempotent_hint": true,
+            "open_world_hint": false,
+            "read_only_hint": true
+          },
+          "description": "Find files and directories by NAME, not by content: this tool never reads or searches inside files. It walks the tree under 'path' and matches a glob pattern against each entry's path relative to 'path' (case-sensitive). Use '*.ext' to match entries directly under 'path', and '**/*.ext' or '**/name' to match at any depth. Returns full paths to all matching items. Great for finding files when you don't know their exact location. Only searches within allowed directories.",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "excludePatterns": {
+                "default": [],
+                "description": "Patterns for entries to leave out, with their contents, matched against each entry's path relative to path. A pattern with no '*' matches that name at any depth ('node_modules' leaves out every node_modules directory); a pattern with '*' is a glob matched as written, and one ending in '/**' also leaves out the directory it names.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "path": {
+                "description": "The directory to search under. Absolute, or relative to an allowed directory; it must resolve inside the allowed directories.",
+                "type": "string"
+              },
+              "pattern": {
+                "description": "Glob matched against each entry's path relative to path, never its content: '*.ts' matches directly under path, '**/*.ts' at any depth.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "pattern"
+            ],
+            "type": "object"
+          },
+          "output_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "content": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "content"
+            ],
+            "type": "object"
+          },
+          "title": "Search Files"
+        },
+        "write_file": {
+          "annotations": {
+            "destructive_hint": true,
+            "idempotent_hint": true,
+            "open_world_hint": false,
+            "read_only_hint": false
+          },
+          "description": "Create a new file or completely overwrite an existing file with new content. Use with caution as it will overwrite existing files without warning. Handles text content with proper encoding. Only works within allowed directories.",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "content": {
+                "description": "The complete text the file will contain, replacing any it had",
+                "type": "string"
+              },
+              "path": {
+                "description": "The file to create, or to overwrite if it exists; its parent directory must exist. Absolute, or relative to an allowed directory; it must resolve inside the allowed directories.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "content"
+            ],
+            "type": "object"
+          },
+          "output_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "content": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "content"
+            ],
+            "type": "object"
+          },
+          "title": "Write File"
+        }
+      }
+    },
+    "git": {
+      "instructions": null,
+      "tools": {
+        "git_add": {
+          "annotations": {
+            "destructive_hint": false,
+            "idempotent_hint": true,
+            "open_world_hint": false,
+            "read_only_hint": false
+          },
+          "description": "Adds file contents to the staging area",
+          "input_schema": {
+            "properties": {
+              "files": {
+                "description": "Paths of the files to stage, relative to the repository root or absolute inside it. ['.'] stages everything",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1,
+                "type": "array"
+              },
+              "repo_path": {
+                "description": "The path to the Git repository.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "repo_path",
+              "files"
+            ],
+            "type": "object"
+          }
+        },
+        "git_branch": {
+          "annotations": {
+            "destructive_hint": false,
+            "idempotent_hint": true,
+            "open_world_hint": false,
+            "read_only_hint": true
+          },
+          "description": "List Git branches",
+          "input_schema": {
+            "properties": {
+              "branch_type": {
+                "description": "Whether to list local branches ('local'), remote branches ('remote') or all branches('all').",
+                "type": "string"
+              },
+              "contains": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "The commit sha that branch should contain. Do not pass anything to this param if no commit sha is specified"
+              },
+              "not_contains": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "The commit sha that branch should NOT contain. Do not pass anything to this param if no commit sha is specified"
+              },
+              "repo_path": {
+                "description": "The path to the Git repository.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "repo_path",
+              "branch_type"
+            ],
+            "type": "object"
+          }
+        },
+        "git_checkout": {
+          "annotations": {
+            "destructive_hint": true,
+            "idempotent_hint": false,
+            "open_world_hint": false,
+            "read_only_hint": false
+          },
+          "description": "Switches branches",
+          "input_schema": {
+            "properties": {
+              "branch_name": {
+                "description": "The branch to switch to. A tag, commit SHA or remote-tracking branch is also accepted, and detaches HEAD",
+                "type": "string"
+              },
+              "repo_path": {
+                "description": "The path to the Git repository.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "repo_path",
+              "branch_name"
+            ],
+            "type": "object"
+          }
+        },
+        "git_commit": {
+          "annotations": {
+            "destructive_hint": false,
+            "idempotent_hint": false,
+            "open_world_hint": false,
+            "read_only_hint": false
+          },
+          "description": "Records changes to the repository",
+          "input_schema": {
+            "properties": {
+              "message": {
+                "description": "The commit message",
+                "type": "string"
+              },
+              "repo_path": {
+                "description": "The path to the Git repository.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "repo_path",
+              "message"
+            ],
+            "type": "object"
+          }
+        },
+        "git_create_branch": {
+          "annotations": {
+            "destructive_hint": false,
+            "idempotent_hint": false,
+            "open_world_hint": false,
+            "read_only_hint": false
+          },
+          "description": "Creates a new branch from an optional base branch or commit",
+          "input_schema": {
+            "properties": {
+              "base_branch": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Branch, tag or commit SHA to create the branch from. Defaults to the current branch, or to the current commit when HEAD is detached"
+              },
+              "branch_name": {
+                "description": "The name of the new branch to create",
+                "type": "string"
+              },
+              "repo_path": {
+                "description": "The path to the Git repository.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "repo_path",
+              "branch_name"
+            ],
+            "type": "object"
+          }
+        },
+        "git_diff": {
+          "annotations": {
+            "destructive_hint": false,
+            "idempotent_hint": true,
+            "open_world_hint": false,
+            "read_only_hint": true
+          },
+          "description": "Shows differences between branches or commits, or across a revision range (main..feature, main...feature)",
+          "input_schema": {
+            "properties": {
+              "context_lines": {
+                "default": 3,
+                "description": "Number of context lines to show around each change. Must be at least 0. Defaults to 3.",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "repo_path": {
+                "description": "The path to the Git repository.",
+                "type": "string"
+              },
+              "target": {
+                "description": "A branch, tag, commit SHA or relative revision (HEAD~1) to diff the working tree against, or a revision range (main..feature, main...feature) to diff between",
+                "type": "string"
+              }
+            },
+            "required": [
+              "repo_path",
+              "target"
+            ],
+            "type": "object"
+          }
+        },
+        "git_diff_staged": {
+          "annotations": {
+            "destructive_hint": false,
+            "idempotent_hint": true,
+            "open_world_hint": false,
+            "read_only_hint": true
+          },
+          "description": "Shows changes that are staged for commit",
+          "input_schema": {
+            "properties": {
+              "context_lines": {
+                "default": 3,
+                "description": "Number of context lines to show around each change. Must be at least 0. Defaults to 3.",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "repo_path": {
+                "description": "The path to the Git repository.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "repo_path"
+            ],
+            "type": "object"
+          }
+        },
+        "git_diff_summary": {
+          "annotations": {
+            "destructive_hint": false,
+            "idempotent_hint": true,
+            "open_world_hint": false,
+            "read_only_hint": true
+          },
+          "description": "Lists the changed files with their added and deleted line counts, without any file content, for unstaged changes, staged changes, or a revision or revision range. Untracked files are not listed",
+          "input_schema": {
+            "properties": {
+              "repo_path": {
+                "description": "The path to the Git repository.",
+                "type": "string"
+              },
+              "scope": {
+                "description": "What to summarize: 'unstaged' (what git_diff_unstaged shows), 'staged' (what git_diff_staged shows), or 'revision' (what git_diff shows for target)",
+                "enum": [
+                  "unstaged",
+                  "staged",
+                  "revision"
+                ],
+                "type": "string"
+              },
+              "target": {
+                "default": "",
+                "description": "Required with scope 'revision', and refused with any other: a branch, tag, commit SHA or relative revision (HEAD~1) to compare the working tree with, or a revision range (main..feature, main...feature)",
+                "type": "string"
+              }
+            },
+            "required": [
+              "repo_path",
+              "scope"
+            ],
+            "type": "object"
+          },
+          "output_schema": {
+            "$defs": {
+              "FileChange": {
+                "description": "One changed file and its line counts.",
+                "properties": {
+                  "added": {
+                    "anyOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Lines added; null for a binary file"
+                  },
+                  "deleted": {
+                    "anyOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Lines deleted; null for a binary file"
+                  },
+                  "old_path": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "description": "Present only for a file Git reports as renamed or copied: the path it came from"
+                  },
+                  "path": {
+                    "description": "The file's path, relative to the repository root. A byte that is not valid UTF-8 is shown as U+FFFD",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "path",
+                  "added",
+                  "deleted"
+                ],
+                "title": "FileChange",
+                "type": "object"
+              }
+            },
+            "description": "The files that changed.",
+            "properties": {
+              "files": {
+                "description": "The changed files, in Git's order; empty when nothing changed",
+                "items": {
+                  "$ref": "#/$defs/FileChange"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "files"
+            ],
+            "title": "DiffSummary",
+            "type": "object"
+          }
+        },
+        "git_diff_unstaged": {
+          "annotations": {
+            "destructive_hint": false,
+            "idempotent_hint": true,
+            "open_world_hint": false,
+            "read_only_hint": true
+          },
+          "description": "Shows changes in the working directory that are not yet staged",
+          "input_schema": {
+            "properties": {
+              "context_lines": {
+                "default": 3,
+                "description": "Number of context lines to show around each change. Must be at least 0. Defaults to 3.",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "repo_path": {
+                "description": "The path to the Git repository.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "repo_path"
+            ],
+            "type": "object"
+          }
+        },
+        "git_log": {
+          "annotations": {
+            "destructive_hint": false,
+            "idempotent_hint": true,
+            "open_world_hint": false,
+            "read_only_hint": true
+          },
+          "description": "Shows the commit log, newest commit first. For the latest commits, pass only repo_path (and optionally max_count). start_timestamp and end_timestamp are optional filters for a date range: omit them unless a specific period is asked for, because a range that holds no commits returns none.",
+          "input_schema": {
+            "properties": {
+              "end_timestamp": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Optional: only show commits at or before this time. Omit for no upper bound. Accepts: ISO 8601 format (e.g., '2024-01-15T14:30:25'), relative dates (e.g., '2 weeks ago', 'yesterday'), or absolute dates (e.g., '2024-01-15', 'Jan 15 2024')"
+              },
+              "max_count": {
+                "default": 10,
+                "description": "Maximum number of commits to show. Must be at least 1.",
+                "minimum": 1,
+                "type": "integer"
+              },
+              "repo_path": {
+                "description": "The path to the Git repository.",
+                "type": "string"
+              },
+              "start_timestamp": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Optional: only show commits at or after this time. Omit for no lower bound. Accepts: ISO 8601 format (e.g., '2024-01-15T14:30:25'), relative dates (e.g., '2 weeks ago', 'yesterday'), or absolute dates (e.g., '2024-01-15', 'Jan 15 2024')"
+              }
+            },
+            "required": [
+              "repo_path"
+            ],
+            "type": "object"
+          }
+        },
+        "git_merge": {
+          "annotations": {
+            "destructive_hint": true,
+            "idempotent_hint": true,
+            "open_world_hint": false,
+            "read_only_hint": false
+          },
+          "description": "Merges a branch into the current branch. Fast-forward only unless fast_forward_only is false; refuses a dirty working tree, and aborts a merge that conflicts, restoring HEAD and the tracked files (as git merge --abort does)",
+          "input_schema": {
+            "properties": {
+              "fast_forward_only": {
+                "default": true,
+                "description": "Only fast-forward, failing if the branches have diverged. False allows a merge commit",
+                "type": "boolean"
+              },
+              "repo_path": {
+                "description": "The path to the Git repository.",
+                "type": "string"
+              },
+              "source_branch": {
+                "description": "Branch, tag or commit to merge into the current branch",
+                "type": "string"
+              }
+            },
+            "required": [
+              "repo_path",
+              "source_branch"
+            ],
+            "type": "object"
+          }
+        },
+        "git_remote": {
+          "annotations": {
+            "destructive_hint": false,
+            "idempotent_hint": true,
+            "open_world_hint": false,
+            "read_only_hint": true
+          },
+          "description": "Lists the repository's remotes with their fetch and push URLs, like `git remote -v`. Credentials embedded in a URL's userinfo, query values or fragment are shown as <redacted>; path segments are shown as configured",
+          "input_schema": {
+            "properties": {
+              "repo_path": {
+                "description": "The path to the Git repository.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "repo_path"
+            ],
+            "type": "object"
+          }
+        },
+        "git_reset": {
+          "annotations": {
+            "destructive_hint": true,
+            "idempotent_hint": true,
+            "open_world_hint": false,
+            "read_only_hint": false
+          },
+          "description": "Unstages all staged changes",
+          "input_schema": {
+            "properties": {
+              "repo_path": {
+                "description": "The path to the Git repository.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "repo_path"
+            ],
+            "type": "object"
+          }
+        },
+        "git_show": {
+          "annotations": {
+            "destructive_hint": false,
+            "idempotent_hint": true,
+            "open_world_hint": false,
+            "read_only_hint": true
+          },
+          "description": "Shows the contents of a commit, or of a file or directory given as <revision>:<path>",
+          "input_schema": {
+            "properties": {
+              "repo_path": {
+                "description": "The path to the Git repository.",
+                "type": "string"
+              },
+              "revision": {
+                "description": "The commit to show: a branch, tag, commit SHA or relative revision (HEAD~1). <revision>:<path> shows a file's contents or a directory's listing at that revision",
+                "type": "string"
+              }
+            },
+            "required": [
+              "repo_path",
+              "revision"
+            ],
+            "type": "object"
+          }
+        },
+        "git_status": {
+          "annotations": {
+            "destructive_hint": false,
+            "idempotent_hint": true,
+            "open_world_hint": false,
+            "read_only_hint": true
+          },
+          "description": "Shows the working tree status",
+          "input_schema": {
+            "properties": {
+              "repo_path": {
+                "description": "The path to the Git repository.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "repo_path"
+            ],
+            "type": "object"
+          }
+        }
+      }
+    },
+    "kubernetes": {
+      "instructions": null,
+      "tools": {
+        "cleanup": {
+          "annotations": {
+            "destructive_hint": true
+          },
+          "description": "Cleanup all managed resources",
+          "input_schema": {
+            "properties": {},
+            "type": "object"
+          }
+        },
+        "exec_in_pod": {
+          "annotations": {
+            "destructive_hint": true
+          },
+          "description": "Execute a command in a Kubernetes pod or container and return the output. Command must be an array of strings where the first element is the executable and remaining elements are arguments. This executes directly without shell interpretation for security.",
+          "input_schema": {
+            "properties": {
+              "command": {
+                "description": "Command to execute as an array of strings (e.g. [\"ls\", \"-la\", \"/app\"]). First element is the executable, remaining are arguments. Shell operators like pipes, redirects, or command chaining are not supported - use explicit array format for security.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "container": {
+                "description": "Container name (required when pod has multiple containers)",
+                "type": "string"
+              },
+              "context": {
+                "default": "",
+                "description": "Kubeconfig Context to use for the command (optional - defaults to null)",
+                "type": "string"
+              },
+              "name": {
+                "description": "Name of the pod to execute the command in",
+                "type": "string"
+              },
+              "namespace": {
+                "default": "default",
+                "description": "Kubernetes namespace",
+                "type": "string"
+              },
+              "timeout": {
+                "description": "Timeout for command - 60000 milliseconds if not specified",
+                "type": "number"
+              }
+            },
+            "required": [
+              "name",
+              "command"
+            ],
+            "type": "object"
+          }
+        },
+        "explain_resource": {
+          "annotations": {
+            "read_only_hint": true
+          },
+          "description": "Get documentation for a Kubernetes resource or field",
+          "input_schema": {
+            "properties": {
+              "apiVersion": {
+                "description": "API version to use (e.g. 'apps/v1')",
+                "type": "string"
+              },
+              "context": {
+                "default": "",
+                "description": "Kubeconfig Context to use for the command (optional - defaults to null)",
+                "type": "string"
+              },
+              "output": {
+                "default": "plaintext",
+                "description": "Output format (plaintext or plaintext-openapiv2)",
+                "enum": [
+                  "plaintext",
+                  "plaintext-openapiv2"
+                ],
+                "type": "string"
+              },
+              "recursive": {
+                "default": false,
+                "description": "Print the fields of fields recursively",
+                "type": "boolean"
+              },
+              "resource": {
+                "description": "Resource name or field path (e.g. 'pods' or 'pods.spec.containers')",
+                "type": "string"
+              }
+            },
+            "required": [
+              "resource"
+            ],
+            "type": "object"
+          }
+        },
+        "install_helm_chart": {
+          "annotations": {
+            "destructive_hint": true
+          },
+          "description": "Install a Helm chart with support for both standard and template-based installation",
+          "input_schema": {
+            "properties": {
+              "chart": {
+                "description": "Chart name (e.g., 'bitnami/nginx'), OCI/HTTP(S) chart URL, or path to a local chart directory. Local filesystem paths are disabled on remote (SSE/Streamable HTTP) transports; specify a remote 'repo' URL or an oci:// / https:// chart reference instead.",
+                "type": "string"
+              },
+              "context": {
+                "default": "",
+                "description": "Kubeconfig Context to use for the command (optional - defaults to null)",
+                "type": "string"
+              },
+              "createNamespace": {
+                "default": true,
+                "description": "Create namespace if it doesn't exist",
+                "type": "boolean"
+              },
+              "name": {
+                "description": "Name of the Helm release",
+                "type": "string"
+              },
+              "namespace": {
+                "default": "default",
+                "description": "Kubernetes namespace",
+                "type": "string"
+              },
+              "repo": {
+                "description": "Helm repository URL (optional if using local chart path)",
+                "type": "string"
+              },
+              "useTemplate": {
+                "default": false,
+                "description": "Use helm template + kubectl apply instead of helm install (bypasses auth issues)",
+                "type": "boolean"
+              },
+              "values": {
+                "description": "Custom values to override chart defaults",
+                "type": "object"
+              },
+              "valuesFile": {
+                "description": "Path to values file (alternative to values object). The path is read on the machine running the MCP server, so it is rejected when the server runs over a remote (SSE/Streamable HTTP) transport; use 'values' to pass the values inline instead.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "chart",
+              "namespace"
+            ],
+            "type": "object"
+          }
+        },
+        "kubectl_apply": {
+          "annotations": {
+            "destructive_hint": true
+          },
+          "description": "Apply a Kubernetes YAML manifest from a string or file",
+          "input_schema": {
+            "properties": {
+              "context": {
+                "default": "",
+                "description": "Kubeconfig Context to use for the command (optional - defaults to null)",
+                "type": "string"
+              },
+              "dryRun": {
+                "default": false,
+                "description": "If true, only validate the resource, don't actually execute the operation",
+                "type": "boolean"
+              },
+              "filename": {
+                "description": "Path to a YAML file to apply (optional - use either manifest or filename). The path is read on the machine running the MCP server, so it is rejected when the server runs over a remote (SSE/Streamable HTTP) transport; use 'manifest' to pass the file's contents instead.",
+                "type": "string"
+              },
+              "force": {
+                "default": false,
+                "description": "If true, immediately remove resources from API and bypass graceful deletion",
+                "type": "boolean"
+              },
+              "manifest": {
+                "description": "YAML manifest to apply",
+                "type": "string"
+              },
+              "namespace": {
+                "default": "default",
+                "description": "Kubernetes namespace",
+                "type": "string"
+              }
+            },
+            "required": [],
+            "type": "object"
+          }
+        },
+        "kubectl_context": {
+          "annotations": {
+            "destructive_hint": false,
+            "idempotent_hint": true,
+            "read_only_hint": false
+          },
+          "description": "Manage Kubernetes contexts - list, get, or set the current context",
+          "input_schema": {
+            "properties": {
+              "detailed": {
+                "default": false,
+                "description": "Include detailed information about the context",
+                "type": "boolean"
+              },
+              "name": {
+                "description": "Name of the context to set as current (required for set operation)",
+                "type": "string"
+              },
+              "operation": {
+                "default": "list",
+                "description": "Operation to perform: list contexts, get current context, or set current context",
+                "enum": [
+                  "list",
+                  "get",
+                  "set"
+                ],
+                "type": "string"
+              },
+              "output": {
+                "default": "json",
+                "description": "Output format",
+                "enum": [
+                  "json",
+                  "yaml",
+                  "name",
+                  "custom"
+                ],
+                "type": "string"
+              },
+              "showCurrent": {
+                "default": true,
+                "description": "When listing contexts, highlight which one is currently active",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "operation"
+            ],
+            "type": "object"
+          }
+        },
+        "kubectl_create": {
+          "description": "Create Kubernetes resources using various methods (from file or using subcommands)",
+          "input_schema": {
+            "properties": {
+              "annotations": {
+                "description": "Annotations to apply to the resource (e.g. [\"key1=value1\", \"key2=value2\"])",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "command": {
+                "description": "Command to run in the container",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "context": {
+                "default": "",
+                "description": "Kubeconfig Context to use for the command (optional - defaults to null)",
+                "type": "string"
+              },
+              "dryRun": {
+                "default": false,
+                "description": "If true, only validate the resource, don't actually execute the operation",
+                "type": "boolean"
+              },
+              "filename": {
+                "description": "Path to a YAML file to create resources from. The path is read on the machine running the MCP server, so it is rejected when the server runs over a remote (SSE/Streamable HTTP) transport; use 'manifest' to pass the file's contents instead.",
+                "type": "string"
+              },
+              "fromFile": {
+                "description": "Path to file for creating configmap/secret (e.g. [\"key1=/path/to/file1\", \"key2=/path/to/file2\"]). The path is read on the machine running the MCP server, so it is rejected when the server runs over a remote (SSE/Streamable HTTP) transport; use \"fromFileContent\" to pass file contents directly instead.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "fromFileContent": {
+                "description": "Inline file contents for creating a configmap/secret, provided by the client instead of a server-side path (e.g. [{\"key\": \"app.conf\", \"content\": \"...\"}]). Safe on all transports; use this instead of \"fromFile\" on remote (SSE/Streamable HTTP) servers.",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "content": {
+                      "description": "The file content to store",
+                      "type": "string"
+                    },
+                    "key": {
+                      "description": "Key to store the content under in the configmap/secret",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "content"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "fromLiteral": {
+                "description": "Key-value pair for creating configmap (e.g. [\"key1=value1\", \"key2=value2\"])",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "image": {
+                "description": "Image to use for the containers in the deployment",
+                "type": "string"
+              },
+              "labels": {
+                "description": "Labels to apply to the resource (e.g. [\"key1=value1\", \"key2=value2\"])",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "manifest": {
+                "description": "YAML manifest to create resources from",
+                "type": "string"
+              },
+              "name": {
+                "description": "Name of the resource to create",
+                "type": "string"
+              },
+              "namespace": {
+                "default": "default",
+                "description": "Kubernetes namespace",
+                "type": "string"
+              },
+              "output": {
+                "default": "yaml",
+                "description": "Output format. One of: json|yaml|name|go-template|template|jsonpath|jsonpath-as-json. The template formats take their template inline, e.g. 'jsonpath={.metadata.name}'.",
+                "type": "string"
+              },
+              "port": {
+                "description": "Port that the container exposes",
+                "type": "number"
+              },
+              "replicas": {
+                "default": 1,
+                "description": "Number of replicas to create for the deployment",
+                "type": "number"
+              },
+              "resourceType": {
+                "description": "Type of resource to create (namespace, configmap, deployment, service, etc.)",
+                "type": "string"
+              },
+              "schedule": {
+                "description": "Cron schedule expression for the CronJob (e.g. \"*/5 * * * *\")",
+                "type": "string"
+              },
+              "secretType": {
+                "description": "Type of secret to create (generic, docker-registry, tls)",
+                "enum": [
+                  "generic",
+                  "docker-registry",
+                  "tls"
+                ],
+                "type": "string"
+              },
+              "serviceType": {
+                "description": "Type of service to create (clusterip, nodeport, loadbalancer, externalname)",
+                "enum": [
+                  "clusterip",
+                  "nodeport",
+                  "loadbalancer",
+                  "externalname"
+                ],
+                "type": "string"
+              },
+              "suspend": {
+                "default": false,
+                "description": "Whether to suspend the CronJob",
+                "type": "boolean"
+              },
+              "tcpPort": {
+                "description": "Port pairs for tcp service (e.g. [\"80:8080\", \"443:8443\"])",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "validate": {
+                "default": true,
+                "description": "If true, validate resource schema against server schema",
+                "type": "boolean"
+              }
+            },
+            "required": [],
+            "type": "object"
+          }
+        },
+        "kubectl_delete": {
+          "annotations": {
+            "destructive_hint": true
+          },
+          "description": "Delete Kubernetes resources by resource type, name, labels, or from a manifest file",
+          "input_schema": {
+            "properties": {
+              "allNamespaces": {
+                "default": false,
+                "description": "If true, delete resources across all namespaces",
+                "type": "boolean"
+              },
+              "context": {
+                "default": "",
+                "description": "Kubeconfig Context to use for the command (optional - defaults to null)",
+                "type": "string"
+              },
+              "filename": {
+                "description": "Path to a YAML file to delete resources from (optional). The path is read on the machine running the MCP server, so it is rejected when the server runs over a remote (SSE/Streamable HTTP) transport; use 'manifest' to pass the file's contents instead.",
+                "type": "string"
+              },
+              "force": {
+                "default": false,
+                "description": "If true, immediately remove resources from API and bypass graceful deletion",
+                "type": "boolean"
+              },
+              "gracePeriodSeconds": {
+                "description": "Period of time in seconds given to the resource to terminate gracefully",
+                "type": "number"
+              },
+              "labelSelector": {
+                "description": "Delete resources matching this label selector (e.g. 'app=nginx')",
+                "type": "string"
+              },
+              "manifest": {
+                "description": "YAML manifest defining resources to delete (optional)",
+                "type": "string"
+              },
+              "name": {
+                "description": "Name of the resource to delete",
+                "type": "string"
+              },
+              "namespace": {
+                "default": "default",
+                "description": "Kubernetes namespace",
+                "type": "string"
+              },
+              "resourceType": {
+                "description": "Type of resource to delete (e.g., pods, deployments, services, etc.)",
+                "type": "string"
+              }
+            },
+            "required": [],
+            "type": "object"
+          }
+        },
+        "kubectl_describe": {
+          "annotations": {
+            "read_only_hint": true
+          },
+          "description": "Describe Kubernetes resources by resource type, name, and optionally namespace",
+          "input_schema": {
+            "properties": {
+              "allNamespaces": {
+                "default": false,
+                "description": "If true, describe resources across all namespaces",
+                "type": "boolean"
+              },
+              "context": {
+                "default": "",
+                "description": "Kubeconfig Context to use for the command (optional - defaults to null)",
+                "type": "string"
+              },
+              "name": {
+                "description": "Name of the resource to describe",
+                "type": "string"
+              },
+              "namespace": {
+                "default": "default",
+                "description": "Kubernetes namespace",
+                "type": "string"
+              },
+              "resourceType": {
+                "description": "Type of resource to describe (e.g., pods, deployments, services, etc.)",
+                "type": "string"
+              }
+            },
+            "required": [
+              "resourceType",
+              "name"
+            ],
+            "type": "object"
+          }
+        },
+        "kubectl_generic": {
+          "annotations": {
+            "destructive_hint": true
+          },
+          "description": "Execute any kubectl command with the provided arguments and flags",
+          "input_schema": {
+            "properties": {
+              "allNamespaces": {
+                "default": false,
+                "description": "If true, run the command across all namespaces",
+                "type": "boolean"
+              },
+              "args": {
+                "description": "Additional command arguments",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "command": {
+                "description": "The kubectl command to execute (e.g. patch, rollout, top)",
+                "type": "string"
+              },
+              "context": {
+                "default": "",
+                "description": "Kubeconfig Context to use for the command (optional - defaults to null)",
+                "type": "string"
+              },
+              "flags": {
+                "additionalProperties": true,
+                "description": "Command flags as key-value pairs",
+                "type": "object"
+              },
+              "name": {
+                "description": "Resource name",
+                "type": "string"
+              },
+              "namespace": {
+                "default": "default",
+                "description": "Kubernetes namespace",
+                "type": "string"
+              },
+              "outputFormat": {
+                "description": "Output format (e.g. json, yaml, wide)",
+                "enum": [
+                  "json",
+                  "yaml",
+                  "wide",
+                  "name",
+                  "custom"
+                ],
+                "type": "string"
+              },
+              "resourceType": {
+                "description": "Resource type (e.g. pod, deployment)",
+                "type": "string"
+              },
+              "subCommand": {
+                "description": "Subcommand if applicable (e.g. 'history' for rollout)",
+                "type": "string"
+              }
+            },
+            "required": [
+              "command"
+            ],
+            "type": "object"
+          }
+        },
+        "kubectl_get": {
+          "annotations": {
+            "read_only_hint": true
+          },
+          "description": "Get or list Kubernetes resources by resource type, name, and optionally namespace",
+          "input_schema": {
+            "properties": {
+              "allNamespaces": {
+                "default": false,
+                "description": "If true, list resources across all namespaces",
+                "type": "boolean"
+              },
+              "context": {
+                "default": "",
+                "description": "Kubeconfig Context to use for the command (optional - defaults to null)",
+                "type": "string"
+              },
+              "fieldSelector": {
+                "description": "Filter resources by field selector (e.g. 'metadata.name=my-pod')",
+                "type": "string"
+              },
+              "labelSelector": {
+                "description": "Filter resources by label selector (e.g. 'app=nginx')",
+                "type": "string"
+              },
+              "name": {
+                "description": "Name of the resource (optional - if not provided, lists all resources of the specified type)",
+                "type": "string"
+              },
+              "namespace": {
+                "default": "default",
+                "description": "Kubernetes namespace",
+                "type": "string"
+              },
+              "output": {
+                "default": "json",
+                "description": "Output format",
+                "enum": [
+                  "json",
+                  "yaml",
+                  "wide",
+                  "name",
+                  "custom"
+                ],
+                "type": "string"
+              },
+              "resourceType": {
+                "description": "Type of resource to get (e.g., pods, deployments, services, configmaps, events, etc.)",
+                "type": "string"
+              },
+              "sortBy": {
+                "description": "Sort events by a field (default: lastTimestamp). Only applicable for events.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "resourceType"
+            ],
+            "type": "object"
+          }
+        },
+        "kubectl_logs": {
+          "annotations": {
+            "read_only_hint": true
+          },
+          "description": "Get logs from Kubernetes resources like pods, deployments, or jobs",
+          "input_schema": {
+            "properties": {
+              "container": {
+                "description": "Container name (required when pod has multiple containers)",
+                "type": "string"
+              },
+              "context": {
+                "default": "",
+                "description": "Kubeconfig Context to use for the command (optional - defaults to null)",
+                "type": "string"
+              },
+              "follow": {
+                "default": false,
+                "description": "Not supported: following never exits and would block the server. Use tail or since instead",
+                "type": "boolean"
+              },
+              "labelSelector": {
+                "description": "Filter resources by label selector",
+                "type": "string"
+              },
+              "name": {
+                "description": "Name of the resource",
+                "type": "string"
+              },
+              "namespace": {
+                "default": "default",
+                "description": "Kubernetes namespace",
+                "type": "string"
+              },
+              "previous": {
+                "default": false,
+                "description": "Include logs from previously terminated containers",
+                "type": "boolean"
+              },
+              "resourceType": {
+                "description": "Type of resource to get logs from",
+                "enum": [
+                  "pod",
+                  "deployment",
+                  "job",
+                  "cronjob"
+                ],
+                "type": "string"
+              },
+              "since": {
+                "description": "Show logs since relative time (e.g. '5s', '2m', '3h')",
+                "type": "string"
+              },
+              "sinceTime": {
+                "description": "Show logs since absolute time (RFC3339)",
+                "type": "string"
+              },
+              "tail": {
+                "description": "Number of lines to show from end of logs",
+                "type": "number"
+              },
+              "timestamps": {
+                "default": false,
+                "description": "Include timestamps in logs",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "resourceType",
+              "name",
+              "namespace"
+            ],
+            "type": "object"
+          }
+        },
+        "kubectl_patch": {
+          "annotations": {
+            "destructive_hint": true
+          },
+          "description": "Update field(s) of a resource using strategic merge patch, JSON merge patch, or JSON patch",
+          "input_schema": {
+            "properties": {
+              "context": {
+                "default": "",
+                "description": "Kubeconfig Context to use for the command (optional - defaults to null)",
+                "type": "string"
+              },
+              "dryRun": {
+                "default": false,
+                "description": "If true, only validate the resource, don't actually execute the operation",
+                "type": "boolean"
+              },
+              "name": {
+                "description": "Name of the resource to patch",
+                "type": "string"
+              },
+              "namespace": {
+                "default": "default",
+                "description": "Kubernetes namespace",
+                "type": "string"
+              },
+              "patchData": {
+                "description": "Patch data: a JSON object for 'strategic' and 'merge' patches, or an array of JSON Patch operations for patchType 'json'",
+                "type": [
+                  "object",
+                  "array"
+                ]
+              },
+              "patchFile": {
+                "description": "Path to a file containing the patch data (alternative to patchData). The path is read on the machine running the MCP server, so it is rejected when the server runs over a remote (SSE/Streamable HTTP) transport; use 'patchData' to pass the patch contents instead.",
+                "type": "string"
+              },
+              "patchType": {
+                "default": "strategic",
+                "description": "Type of patch to apply",
+                "enum": [
+                  "strategic",
+                  "merge",
+                  "json"
+                ],
+                "type": "string"
+              },
+              "resourceType": {
+                "description": "Type of resource to patch (e.g., pods, deployments, services)",
+                "type": "string"
+              }
+            },
+            "required": [
+              "resourceType",
+              "name"
+            ],
+            "type": "object"
+          }
+        },
+        "kubectl_reconnect": {
+          "annotations": {
+            "read_only_hint": false
+          },
+          "description": "Reconnect to the Kubernetes API server by recreating all API clients. Use this after cluster upgrades (e.g., EKS control plane upgrades that rotate ENIs/IPs) to force fresh DNS resolution and new TCP connections.",
+          "input_schema": {
+            "properties": {},
+            "required": [],
+            "type": "object"
+          }
+        },
+        "kubectl_rollout": {
+          "annotations": {
+            "destructive_hint": true
+          },
+          "description": "Manage the rollout of a resource (e.g., deployment, daemonset, statefulset)",
+          "input_schema": {
+            "properties": {
+              "context": {
+                "default": "",
+                "description": "Kubeconfig Context to use for the command (optional - defaults to null)",
+                "type": "string"
+              },
+              "name": {
+                "description": "Name of the resource",
+                "type": "string"
+              },
+              "namespace": {
+                "default": "default",
+                "description": "Kubernetes namespace",
+                "type": "string"
+              },
+              "resourceType": {
+                "default": "deployment",
+                "description": "Type of resource to manage rollout for",
+                "enum": [
+                  "deployment",
+                  "daemonset",
+                  "statefulset"
+                ],
+                "type": "string"
+              },
+              "revision": {
+                "description": "Revision to rollback to (for undo subcommand)",
+                "type": "number"
+              },
+              "subCommand": {
+                "default": "status",
+                "description": "Rollout subcommand to execute",
+                "enum": [
+                  "history",
+                  "pause",
+                  "restart",
+                  "resume",
+                  "status",
+                  "undo"
+                ],
+                "type": "string"
+              },
+              "timeout": {
+                "description": "The length of time to wait before giving up (e.g., '30s', '1m', '2m30s')",
+                "type": "string"
+              },
+              "toRevision": {
+                "description": "Revision to roll back to (for history subcommand)",
+                "type": "number"
+              },
+              "watch": {
+                "default": false,
+                "description": "Watch the rollout status in real-time until completion",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "subCommand",
+              "resourceType",
+              "name",
+              "namespace"
+            ],
+            "type": "object"
+          }
+        },
+        "kubectl_scale": {
+          "annotations": {
+            "destructive_hint": true
+          },
+          "description": "Scale a Kubernetes deployment",
+          "input_schema": {
+            "properties": {
+              "context": {
+                "default": "",
+                "description": "Kubeconfig Context to use for the command (optional - defaults to null)",
+                "type": "string"
+              },
+              "name": {
+                "description": "Name of the deployment to scale",
+                "type": "string"
+              },
+              "namespace": {
+                "default": "default",
+                "description": "Kubernetes namespace",
+                "type": "string"
+              },
+              "replicas": {
+                "description": "Number of replicas to scale to",
+                "type": "number"
+              },
+              "resourceType": {
+                "default": "deployment",
+                "description": "Resource type to scale (deployment, replicaset, statefulset)",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "replicas"
+            ],
+            "type": "object"
+          }
+        },
+        "list_api_resources": {
+          "annotations": {
+            "read_only_hint": true
+          },
+          "description": "List the API resources available in the cluster",
+          "input_schema": {
+            "properties": {
+              "apiGroup": {
+                "description": "API group to filter by",
+                "type": "string"
+              },
+              "context": {
+                "default": "",
+                "description": "Kubeconfig Context to use for the command (optional - defaults to null)",
+                "type": "string"
+              },
+              "namespaced": {
+                "description": "If true, only show namespaced resources",
+                "type": "boolean"
+              },
+              "output": {
+                "default": "wide",
+                "description": "Output format (wide, name, or no-headers)",
+                "enum": [
+                  "wide",
+                  "name",
+                  "no-headers"
+                ],
+                "type": "string"
+              },
+              "verbs": {
+                "description": "List of verbs to filter by",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "node_management": {
+          "annotations": {
+            "destructive_hint": true
+          },
+          "description": "Manage Kubernetes nodes with cordon, drain, and uncordon operations",
+          "input_schema": {
+            "properties": {
+              "confirmDrain": {
+                "default": false,
+                "description": "Explicit confirmation to drain the node (required for drain operation)",
+                "type": "boolean"
+              },
+              "deleteLocalData": {
+                "default": false,
+                "description": "Delete local data even if emptyDir volumes are used (for drain operation)",
+                "type": "boolean"
+              },
+              "dryRun": {
+                "default": false,
+                "description": "Show what would be done without actually doing it (for drain operation)",
+                "type": "boolean"
+              },
+              "force": {
+                "default": false,
+                "description": "Force the operation even if there are pods not managed by a ReplicationController, ReplicaSet, Job, DaemonSet or StatefulSet (for drain operation)",
+                "type": "boolean"
+              },
+              "gracePeriod": {
+                "default": -1,
+                "description": "Period of time in seconds given to each pod to terminate gracefully (for drain operation). If set to -1, uses the kubectl default grace period.",
+                "type": "number"
+              },
+              "ignoreDaemonsets": {
+                "default": true,
+                "description": "Ignore DaemonSet-managed pods (for drain operation)",
+                "type": "boolean"
+              },
+              "nodeName": {
+                "description": "Name of the node to operate on (required for cordon, drain, uncordon)",
+                "type": "string"
+              },
+              "operation": {
+                "description": "Node operation to perform",
+                "enum": [
+                  "cordon",
+                  "drain",
+                  "uncordon"
+                ],
+                "type": "string"
+              },
+              "timeout": {
+                "default": "0",
+                "description": "The length of time to wait before giving up (for drain operation, e.g., '5m', '1h')",
+                "type": "string"
+              }
+            },
+            "required": [
+              "operation"
+            ],
+            "type": "object"
+          }
+        },
+        "ping": {
+          "annotations": {
+            "read_only_hint": true
+          },
+          "description": "Verify that the counterpart is still responsive and the connection is alive.",
+          "input_schema": {
+            "properties": {},
+            "required": [],
+            "type": "object"
+          }
+        },
+        "port_forward": {
+          "annotations": {
+            "title": "Port Forward"
+          },
+          "description": "Forward a local port to a port on a Kubernetes resource",
+          "input_schema": {
+            "properties": {
+              "localPort": {
+                "type": "number"
+              },
+              "namespace": {
+                "type": "string"
+              },
+              "resourceName": {
+                "type": "string"
+              },
+              "resourceType": {
+                "type": "string"
+              },
+              "targetPort": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "resourceType",
+              "resourceName",
+              "localPort",
+              "targetPort"
+            ],
+            "type": "object"
+          }
+        },
+        "stop_port_forward": {
+          "annotations": {
+            "title": "Stop Port Forward"
+          },
+          "description": "Stop a port-forward process",
+          "input_schema": {
+            "properties": {
+              "id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "type": "object"
+          }
+        },
+        "uninstall_helm_chart": {
+          "annotations": {
+            "destructive_hint": true
+          },
+          "description": "Uninstall a Helm chart release",
+          "input_schema": {
+            "properties": {
+              "context": {
+                "default": "",
+                "description": "Kubeconfig Context to use for the command (optional - defaults to null)",
+                "type": "string"
+              },
+              "name": {
+                "description": "Name of the Helm release to uninstall",
+                "type": "string"
+              },
+              "namespace": {
+                "default": "default",
+                "description": "Kubernetes namespace",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "namespace"
+            ],
+            "type": "object"
+          }
+        },
+        "upgrade_helm_chart": {
+          "annotations": {
+            "destructive_hint": true
+          },
+          "description": "Upgrade an existing Helm chart release",
+          "input_schema": {
+            "properties": {
+              "chart": {
+                "description": "Chart name or path to chart directory",
+                "type": "string"
+              },
+              "context": {
+                "default": "",
+                "description": "Kubeconfig Context to use for the command (optional - defaults to null)",
+                "type": "string"
+              },
+              "name": {
+                "description": "Name of the Helm release to upgrade",
+                "type": "string"
+              },
+              "namespace": {
+                "default": "default",
+                "description": "Kubernetes namespace",
+                "type": "string"
+              },
+              "repo": {
+                "description": "Helm repository URL (optional if using local chart path)",
+                "type": "string"
+              },
+              "values": {
+                "description": "Custom values to override chart defaults",
+                "type": "object"
+              },
+              "valuesFile": {
+                "description": "Path to values file (alternative to values object). The path is read on the machine running the MCP server, so it is rejected when the server runs over a remote (SSE/Streamable HTTP) transport; use 'values' to pass the values inline instead.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "chart",
+              "namespace"
+            ],
+            "type": "object"
+          }
+        }
+      }
+    },
+    "memory": {
+      "instructions": null,
+      "tools": {
+        "add_observations": {
+          "annotations": {
+            "destructive_hint": false,
+            "idempotent_hint": true,
+            "open_world_hint": false,
+            "read_only_hint": false
+          },
+          "description": "Add new observations to existing entities in the knowledge graph. If any entity named in the call does not exist, the whole call fails and nothing in it is saved, not even the observations for entities that do exist.",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "observations": {
+                "description": "The observations to add, grouped by entity. Each entity must already exist; an observation it already has is not added again",
+                "items": {
+                  "properties": {
+                    "contents": {
+                      "description": "An array of observation contents to add",
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "entityName": {
+                      "description": "The name of the entity to add the observations to",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "entityName",
+                    "contents"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "observations"
+            ],
+            "type": "object"
+          },
+          "output_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "results": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "addedObservations": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "entityName": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "entityName",
+                    "addedObservations"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "results"
+            ],
+            "type": "object"
+          },
+          "title": "Add Observations"
+        },
+        "create_entities": {
+          "annotations": {
+            "destructive_hint": false,
+            "idempotent_hint": true,
+            "open_world_hint": false,
+            "read_only_hint": false
+          },
+          "description": "Create multiple new entities in the knowledge graph. An entity whose name already exists, or repeats an earlier entity in the same call, is skipped and its observations are not added; the result lists the skipped names in `skipped`. Use add_observations to add observations to an existing entity.",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "entities": {
+                "description": "The entities to create, each with a name unique in the graph",
+                "items": {
+                  "properties": {
+                    "entityType": {
+                      "description": "The type of the entity",
+                      "type": "string"
+                    },
+                    "name": {
+                      "description": "The name of the entity",
+                      "type": "string"
+                    },
+                    "observations": {
+                      "description": "An array of observation contents associated with the entity",
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "entityType",
+                    "observations"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "entities"
+            ],
+            "type": "object"
+          },
+          "output_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "entities": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "entityType": {
+                      "description": "The type of the entity",
+                      "type": "string"
+                    },
+                    "name": {
+                      "description": "The name of the entity",
+                      "type": "string"
+                    },
+                    "observations": {
+                      "description": "An array of observation contents associated with the entity",
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "entityType",
+                    "observations"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "skipped": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "entities"
+            ],
+            "type": "object"
+          },
+          "title": "Create Entities"
+        },
+        "create_relations": {
+          "annotations": {
+            "destructive_hint": false,
+            "idempotent_hint": true,
+            "open_world_hint": false,
+            "read_only_hint": false
+          },
+          "description": "Create multiple new relations between entities in the knowledge graph. Relations should be in active voice. A relation already in the graph, or that repeats an earlier relation in the same call, is skipped; the result lists the skipped relations in `skipped`.",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "relations": {
+                "description": "The relations to create. Both ends must name existing entities; a relation already in the graph is not added again",
+                "items": {
+                  "properties": {
+                    "from": {
+                      "description": "The name of the entity where the relation starts",
+                      "type": "string"
+                    },
+                    "relationType": {
+                      "description": "The type of the relation",
+                      "type": "string"
+                    },
+                    "to": {
+                      "description": "The name of the entity where the relation ends",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "from",
+                    "to",
+                    "relationType"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "relations"
+            ],
+            "type": "object"
+          },
+          "output_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "relations": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "from": {
+                      "description": "The name of the entity where the relation starts",
+                      "type": "string"
+                    },
+                    "relationType": {
+                      "description": "The type of the relation",
+                      "type": "string"
+                    },
+                    "to": {
+                      "description": "The name of the entity where the relation ends",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "from",
+                    "to",
+                    "relationType"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "skipped": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "from": {
+                      "description": "The name of the entity where the relation starts",
+                      "type": "string"
+                    },
+                    "relationType": {
+                      "description": "The type of the relation",
+                      "type": "string"
+                    },
+                    "to": {
+                      "description": "The name of the entity where the relation ends",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "from",
+                    "to",
+                    "relationType"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "relations"
+            ],
+            "type": "object"
+          },
+          "title": "Create Relations"
+        },
+        "delete_entities": {
+          "annotations": {
+            "destructive_hint": true,
+            "idempotent_hint": true,
+            "open_world_hint": false,
+            "read_only_hint": false
+          },
+          "description": "Delete whole entities from the knowledge graph, together with every relation that points to or from them and all their observations. Use it only to remove an entity entirely; to remove a link between two entities and keep both, use delete_relations, and to remove facts from an entity, use delete_observations. Cannot be undone.",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "entityNames": {
+                "description": "An array of entity names to delete",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "entityNames"
+            ],
+            "type": "object"
+          },
+          "output_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "message": {
+                "type": "string"
+              },
+              "success": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "success",
+              "message"
+            ],
+            "type": "object"
+          },
+          "title": "Delete Entities"
+        },
+        "delete_observations": {
+          "annotations": {
+            "destructive_hint": true,
+            "idempotent_hint": true,
+            "open_world_hint": false,
+            "read_only_hint": false
+          },
+          "description": "Delete specific observations from entities in the knowledge graph",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "deletions": {
+                "description": "The observations to delete, grouped by entity, each matched by its exact text",
+                "items": {
+                  "properties": {
+                    "entityName": {
+                      "description": "The name of the entity containing the observations",
+                      "type": "string"
+                    },
+                    "observations": {
+                      "description": "An array of observations to delete",
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "entityName",
+                    "observations"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "deletions"
+            ],
+            "type": "object"
+          },
+          "output_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "message": {
+                "type": "string"
+              },
+              "success": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "success",
+              "message"
+            ],
+            "type": "object"
+          },
+          "title": "Delete Observations"
+        },
+        "delete_relations": {
+          "annotations": {
+            "destructive_hint": true,
+            "idempotent_hint": true,
+            "open_world_hint": false,
+            "read_only_hint": false
+          },
+          "description": "Delete specific relations (from, to, relationType) from the knowledge graph and keep the entities they connect. Each relation must match an existing one exactly on all three fields; if unsure, call open_nodes (or search_nodes) first to read the stored relationType. Use it to remove a link between two entities; to remove an entity itself, use delete_entities. Cannot be undone.",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "relations": {
+                "description": "An array of relations to delete",
+                "items": {
+                  "properties": {
+                    "from": {
+                      "description": "The name of the entity where the relation starts",
+                      "type": "string"
+                    },
+                    "relationType": {
+                      "description": "The type of the relation",
+                      "type": "string"
+                    },
+                    "to": {
+                      "description": "The name of the entity where the relation ends",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "from",
+                    "to",
+                    "relationType"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "relations"
+            ],
+            "type": "object"
+          },
+          "output_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "message": {
+                "type": "string"
+              },
+              "success": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "success",
+              "message"
+            ],
+            "type": "object"
+          },
+          "title": "Delete Relations"
+        },
+        "open_nodes": {
+          "annotations": {
+            "destructive_hint": false,
+            "idempotent_hint": true,
+            "open_world_hint": false,
+            "read_only_hint": true
+          },
+          "description": "Retrieve specific entities by their exact names, with every relation that touches one of them. Use this when you already know the names (from the conversation, or from an earlier search_nodes or read_graph result); it is the cheapest way to read entities you can name. Prefer search_nodes when you only have a keyword or part of a name. Names that do not exist are skipped.",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "names": {
+                "description": "An array of entity names to retrieve",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "observationLimit": {
+                "description": "Return at most this many observations per entity (the first ones, in the order they were added) and add each entity's total as observationCount. Use 0 for names, types and counts only: a cheap overview of a large graph, after which open_nodes reads the entities you need in full. Omit to return every observation.",
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "names"
+            ],
+            "type": "object"
+          },
+          "output_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "entities": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "entityType": {
+                      "description": "The type of the entity",
+                      "type": "string"
+                    },
+                    "name": {
+                      "description": "The name of the entity",
+                      "type": "string"
+                    },
+                    "observationCount": {
+                      "description": "How many observations the entity holds in total; present only when observationLimit was given",
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "observations": {
+                      "description": "An array of observation contents associated with the entity",
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "entityType",
+                    "observations"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "relations": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "from": {
+                      "description": "The name of the entity where the relation starts",
+                      "type": "string"
+                    },
+                    "relationType": {
+                      "description": "The type of the relation",
+                      "type": "string"
+                    },
+                    "to": {
+                      "description": "The name of the entity where the relation ends",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "from",
+                    "to",
+                    "relationType"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "entities",
+              "relations"
+            ],
+            "type": "object"
+          },
+          "title": "Open Nodes"
+        },
+        "read_graph": {
+          "annotations": {
+            "destructive_hint": false,
+            "idempotent_hint": true,
+            "open_world_hint": false,
+            "read_only_hint": true
+          },
+          "description": "Read the knowledge graph. Without options it returns every entity, observation and relation, so the result grows with the graph. Pass entityTypes to filter by type, or observationLimit: 0 for a cheap overview (counts instead of observations) to follow with open_nodes. Prefer search_nodes to find entities by keyword and open_nodes to read entities whose names you know.",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "entityTypes": {
+                "description": "Return only entities whose entityType is one of these (exact match), and only the relations that touch one of them. Omit to return every entity.",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1,
+                "type": "array"
+              },
+              "observationLimit": {
+                "description": "Return at most this many observations per entity (the first ones, in the order they were added) and add each entity's total as observationCount. Use 0 for names, types and counts only: a cheap overview of a large graph, after which open_nodes reads the entities you need in full. Omit to return every observation.",
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "output_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "entities": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "entityType": {
+                      "description": "The type of the entity",
+                      "type": "string"
+                    },
+                    "name": {
+                      "description": "The name of the entity",
+                      "type": "string"
+                    },
+                    "observationCount": {
+                      "description": "How many observations the entity holds in total; present only when observationLimit was given",
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "observations": {
+                      "description": "An array of observation contents associated with the entity",
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "entityType",
+                    "observations"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "relations": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "from": {
+                      "description": "The name of the entity where the relation starts",
+                      "type": "string"
+                    },
+                    "relationType": {
+                      "description": "The type of the relation",
+                      "type": "string"
+                    },
+                    "to": {
+                      "description": "The name of the entity where the relation ends",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "from",
+                    "to",
+                    "relationType"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "entities",
+              "relations"
+            ],
+            "type": "object"
+          },
+          "title": "Read Graph"
+        },
+        "search_nodes": {
+          "annotations": {
+            "destructive_hint": false,
+            "idempotent_hint": true,
+            "open_world_hint": false,
+            "read_only_hint": true
+          },
+          "description": "Search the knowledge graph for entities whose name, type or observations contain the query (case-insensitive). Use this when you have a keyword, a topic or part of a name but not the exact entity names. Prefer open_nodes when you already know the exact names, and use read_graph only when you need the whole graph. Returns the matching entities and every relation that touches one of them.",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "limit": {
+                "description": "Return at most this many matching entities (the first matches, in stored order), with the relations that touch them. Omit to return every match.",
+                "maximum": 9007199254740991,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "observationLimit": {
+                "description": "Return at most this many observations per entity (the first ones, in the order they were added) and add each entity's total as observationCount. Use 0 for names, types and counts only: a cheap overview of a large graph, after which open_nodes reads the entities you need in full. Omit to return every observation.",
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "query": {
+                "description": "The search query to match against entity names, types, and observation content",
+                "maxLength": 2048,
+                "type": "string"
+              }
+            },
+            "required": [
+              "query"
+            ],
+            "type": "object"
+          },
+          "output_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "entities": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "entityType": {
+                      "description": "The type of the entity",
+                      "type": "string"
+                    },
+                    "name": {
+                      "description": "The name of the entity",
+                      "type": "string"
+                    },
+                    "observationCount": {
+                      "description": "How many observations the entity holds in total; present only when observationLimit was given",
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "observations": {
+                      "description": "An array of observation contents associated with the entity",
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "entityType",
+                    "observations"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "relations": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "from": {
+                      "description": "The name of the entity where the relation starts",
+                      "type": "string"
+                    },
+                    "relationType": {
+                      "description": "The type of the relation",
+                      "type": "string"
+                    },
+                    "to": {
+                      "description": "The name of the entity where the relation ends",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "from",
+                    "to",
+                    "relationType"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "entities",
+              "relations"
+            ],
+            "type": "object"
+          },
+          "title": "Search Nodes"
+        }
+      }
+    },
+    "playwright": {
+      "instructions": null,
+      "tools": {
+        "browser_click": {
+          "annotations": {
+            "destructive_hint": true,
+            "open_world_hint": true,
+            "read_only_hint": false,
+            "title": "Click"
+          },
+          "description": "Perform click on a web page",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "button": {
+                "description": "Button to click, defaults to left",
+                "enum": [
+                  "left",
+                  "right",
+                  "middle"
+                ],
+                "type": "string"
+              },
+              "doubleClick": {
+                "description": "Whether to perform a double click instead of a single click",
+                "type": "boolean"
+              },
+              "element": {
+                "description": "Human-readable element description used to obtain permission to interact with the element",
+                "type": "string"
+              },
+              "modifiers": {
+                "description": "Modifier keys to press",
+                "items": {
+                  "enum": [
+                    "Alt",
+                    "Control",
+                    "ControlOrMeta",
+                    "Meta",
+                    "Shift"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "target": {
+                "description": "Exact target element reference from the page snapshot, or a unique element selector",
+                "type": "string"
+              }
+            },
+            "required": [
+              "target"
+            ],
+            "type": "object"
+          }
+        },
+        "browser_close": {
+          "annotations": {
+            "destructive_hint": true,
+            "open_world_hint": true,
+            "read_only_hint": false,
+            "title": "Close browser"
+          },
+          "description": "Close the browser and all open tabs.",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {},
+            "type": "object"
+          }
+        },
+        "browser_console_messages": {
+          "annotations": {
+            "destructive_hint": false,
+            "open_world_hint": true,
+            "read_only_hint": true,
+            "title": "Get console messages"
+          },
+          "description": "Returns all console messages of the page and of its service workers",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "all": {
+                "description": "Return all console messages since the beginning of the session, not just since the last navigation. Defaults to false.",
+                "type": "boolean"
+              },
+              "filename": {
+                "description": "File name to save the console messages to. Relative file names are resolved against the workspace root. If not provided, messages are returned as text.",
+                "type": "string"
+              },
+              "level": {
+                "default": "info",
+                "description": "Level of the console messages to return. Each level includes the messages of more severe levels. Defaults to \"info\".",
+                "enum": [
+                  "error",
+                  "warning",
+                  "info",
+                  "debug"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "level"
+            ],
+            "type": "object"
+          }
+        },
+        "browser_drag": {
+          "annotations": {
+            "destructive_hint": true,
+            "open_world_hint": true,
+            "read_only_hint": false,
+            "title": "Drag mouse"
+          },
+          "description": "Perform drag and drop between two elements",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "endElement": {
+                "description": "Human-readable target element description used to obtain the permission to interact with the element",
+                "type": "string"
+              },
+              "endTarget": {
+                "description": "Exact target element reference from the page snapshot, or a unique element selector",
+                "type": "string"
+              },
+              "startElement": {
+                "description": "Human-readable source element description used to obtain the permission to interact with the element",
+                "type": "string"
+              },
+              "startTarget": {
+                "description": "Exact target element reference from the page snapshot, or a unique element selector",
+                "type": "string"
+              }
+            },
+            "required": [
+              "startTarget",
+              "endTarget"
+            ],
+            "type": "object"
+          }
+        },
+        "browser_drop": {
+          "annotations": {
+            "destructive_hint": true,
+            "open_world_hint": true,
+            "read_only_hint": false,
+            "title": "Drop files or data onto an element"
+          },
+          "description": "Drop files or MIME-typed data onto an element, as if dragged from outside the page. At least one of \"paths\" or \"data\" must be provided.",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "data": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "description": "Data to drop, as a map of MIME type to string value (e.g. {\"text/plain\": \"hello\", \"text/uri-list\": \"https://example.com\"}).",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              "element": {
+                "description": "Human-readable element description used to obtain permission to interact with the element",
+                "type": "string"
+              },
+              "paths": {
+                "description": "Absolute paths to files to drop onto the element.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "target": {
+                "description": "Exact target element reference from the page snapshot, or a unique element selector",
+                "type": "string"
+              }
+            },
+            "required": [
+              "target"
+            ],
+            "type": "object"
+          }
+        },
+        "browser_emulate_media": {
+          "annotations": {
+            "destructive_hint": true,
+            "open_world_hint": true,
+            "read_only_hint": false,
+            "title": "Emulate media features"
+          },
+          "description": "Emulate CSS media features for the page, for example switch between the light and dark color scheme. Omitted parameters are left unchanged; null clears an override.",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "colorScheme": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "light",
+                      "dark"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Emulates the prefers-color-scheme media feature"
+              },
+              "contrast": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "more",
+                      "no-preference"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Emulates the prefers-contrast media feature"
+              },
+              "forcedColors": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "active",
+                      "none"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Emulates the forced-colors media feature"
+              },
+              "media": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "screen",
+                      "print"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Changes the CSS media type of the page"
+              },
+              "reducedMotion": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "reduce",
+                      "no-preference"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Emulates the prefers-reduced-motion media feature"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "browser_evaluate": {
+          "annotations": {
+            "destructive_hint": true,
+            "open_world_hint": true,
+            "read_only_hint": false,
+            "title": "Evaluate JavaScript"
+          },
+          "description": "Evaluate JavaScript expression on page or element",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "element": {
+                "description": "Human-readable element description used to obtain permission to interact with the element",
+                "type": "string"
+              },
+              "filename": {
+                "description": "File name to save the result to. Relative file names are resolved against the workspace root. If not provided, result is returned as text.",
+                "type": "string"
+              },
+              "format": {
+                "description": "Result format: \"json\" uses JSON.stringify, \"string\" uses String, and \"default\" (the default) uses JSON for JSON-compatible values and JavaScript inspection otherwise. Applies to both inline and file results, regardless of filename extension.",
+                "enum": [
+                  "json",
+                  "string",
+                  "default"
+                ],
+                "type": "string"
+              },
+              "function": {
+                "description": "() => { /* code */ } or (element) => { /* code */ } when element is provided",
+                "type": "string"
+              },
+              "target": {
+                "description": "Exact target element reference from the page snapshot, or a unique element selector",
+                "type": "string"
+              }
+            },
+            "required": [
+              "function"
+            ],
+            "type": "object"
+          }
+        },
+        "browser_file_upload": {
+          "annotations": {
+            "destructive_hint": true,
+            "open_world_hint": true,
+            "read_only_hint": false,
+            "title": "Upload files"
+          },
+          "description": "Upload one or multiple files",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "paths": {
+                "description": "The absolute paths to the files to upload. Can be single file or multiple files. If omitted, file chooser is cancelled.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "browser_fill_form": {
+          "annotations": {
+            "destructive_hint": true,
+            "open_world_hint": true,
+            "read_only_hint": false,
+            "title": "Fill form"
+          },
+          "description": "Fill multiple form fields",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "fields": {
+                "description": "Fields to fill in",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "element": {
+                      "description": "Human-readable element description used to obtain permission to interact with the element",
+                      "type": "string"
+                    },
+                    "name": {
+                      "description": "Human-readable field name",
+                      "type": "string"
+                    },
+                    "target": {
+                      "description": "Exact target element reference from the page snapshot, or a unique element selector",
+                      "type": "string"
+                    },
+                    "type": {
+                      "description": "Type of the field",
+                      "enum": [
+                        "textbox",
+                        "checkbox",
+                        "radio",
+                        "combobox",
+                        "slider"
+                      ],
+                      "type": "string"
+                    },
+                    "value": {
+                      "description": "Value to fill in the field. If the field is a checkbox, the value should be `true` or `false`. If the field is a combobox, the value should be the text of the option.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "target",
+                    "name",
+                    "type",
+                    "value"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "fields"
+            ],
+            "type": "object"
+          }
+        },
+        "browser_find": {
+          "annotations": {
+            "destructive_hint": false,
+            "open_world_hint": true,
+            "read_only_hint": true,
+            "title": "Find in page snapshot"
+          },
+          "description": "Search the accessibility snapshot of the current page for text or a regular expression. Returns matching snapshot nodes with a few lines of surrounding context (like search snippets), each shown under its path from the root of the tree, which is cheaper than capturing the whole snapshot when you only need to locate an element and its ref.",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "filename": {
+                "description": "Save results to a file instead of returning them in the response. Relative file names are resolved against the workspace root.",
+                "type": "string"
+              },
+              "maxResults": {
+                "description": "Maximum number of matching items to return. Defaults to returning all matches.",
+                "type": "number"
+              },
+              "regex": {
+                "description": "Regular expression to search for in the page snapshot. Matching is case-sensitive by default; wrap the pattern in slashes to add flags, e.g. \"/error/i\" for case-insensitive. Provide either text or regex, not both.",
+                "type": "string"
+              },
+              "text": {
+                "description": "Plain text to search for in the page snapshot (case-insensitive substring match). Provide either text or regex, not both.",
+                "type": "string"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "browser_handle_dialog": {
+          "annotations": {
+            "destructive_hint": true,
+            "open_world_hint": true,
+            "read_only_hint": false,
+            "title": "Handle a dialog"
+          },
+          "description": "Handle a dialog",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "accept": {
+                "description": "Whether to accept the dialog.",
+                "type": "boolean"
+              },
+              "promptText": {
+                "description": "The text of the prompt in case of a prompt dialog.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "accept"
+            ],
+            "type": "object"
+          }
+        },
+        "browser_hover": {
+          "annotations": {
+            "destructive_hint": true,
+            "open_world_hint": true,
+            "read_only_hint": false,
+            "title": "Hover mouse"
+          },
+          "description": "Hover over element on page",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "element": {
+                "description": "Human-readable element description used to obtain permission to interact with the element",
+                "type": "string"
+              },
+              "target": {
+                "description": "Exact target element reference from the page snapshot, or a unique element selector",
+                "type": "string"
+              }
+            },
+            "required": [
+              "target"
+            ],
+            "type": "object"
+          }
+        },
+        "browser_navigate": {
+          "annotations": {
+            "destructive_hint": true,
+            "open_world_hint": true,
+            "read_only_hint": false,
+            "title": "Navigate to a URL"
+          },
+          "description": "Navigate to a URL",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "url": {
+                "description": "The URL to navigate to",
+                "type": "string"
+              }
+            },
+            "required": [
+              "url"
+            ],
+            "type": "object"
+          }
+        },
+        "browser_navigate_back": {
+          "annotations": {
+            "destructive_hint": true,
+            "open_world_hint": true,
+            "read_only_hint": false,
+            "title": "Go back"
+          },
+          "description": "Go back to the previous page in the history",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {},
+            "type": "object"
+          }
+        },
+        "browser_network_request": {
+          "annotations": {
+            "destructive_hint": false,
+            "open_world_hint": true,
+            "read_only_hint": true,
+            "title": "Show network request details"
+          },
+          "description": "Returns full details (headers and body) of a single network request, or a single part if `part` is set. Use the number from browser_network_requests.",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "filename": {
+                "description": "File name to save the result to. Relative file names are resolved against the workspace root. If not provided, output is returned as text.",
+                "type": "string"
+              },
+              "index": {
+                "description": "1-based index of the request, as printed by browser_network_requests.",
+                "maximum": 9007199254740991,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "part": {
+                "description": "Return only this part of the request. Omit to return full details.",
+                "enum": [
+                  "request-headers",
+                  "request-body",
+                  "response-headers",
+                  "response-body"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "index"
+            ],
+            "type": "object"
+          }
+        },
+        "browser_network_requests": {
+          "annotations": {
+            "destructive_hint": false,
+            "open_world_hint": true,
+            "read_only_hint": true,
+            "title": "List network requests"
+          },
+          "description": "Returns a numbered list of up to 1000 most recent network requests of the page and of its service workers since loading the page. Use browser_network_request with the number to get full details.",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "all": {
+                "description": "Include retained network requests from earlier navigations, not just since the last navigation. Defaults to false.",
+                "type": "boolean"
+              },
+              "filename": {
+                "description": "File name to save the network requests to. Relative file names are resolved against the workspace root. If not provided, requests are returned as text.",
+                "type": "string"
+              },
+              "filter": {
+                "description": "Only return requests whose URL matches this regexp (e.g. \"/api/.*user\").",
+                "type": "string"
+              },
+              "static": {
+                "default": false,
+                "description": "Whether to include successful static resources like images, fonts, scripts, etc. Defaults to false.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "static"
+            ],
+            "type": "object"
+          }
+        },
+        "browser_press_key": {
+          "annotations": {
+            "destructive_hint": true,
+            "open_world_hint": true,
+            "read_only_hint": false,
+            "title": "Press a key"
+          },
+          "description": "Press a key on the keyboard",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "key": {
+                "description": "Name of the key to press or a character to generate, such as `ArrowLeft` or `a`",
+                "type": "string"
+              }
+            },
+            "required": [
+              "key"
+            ],
+            "type": "object"
+          }
+        },
+        "browser_resize": {
+          "annotations": {
+            "destructive_hint": true,
+            "open_world_hint": true,
+            "read_only_hint": false,
+            "title": "Resize browser window"
+          },
+          "description": "Resize the browser window",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "height": {
+                "description": "Height of the browser window",
+                "type": "number"
+              },
+              "width": {
+                "description": "Width of the browser window",
+                "type": "number"
+              }
+            },
+            "required": [
+              "width",
+              "height"
+            ],
+            "type": "object"
+          }
+        },
+        "browser_run_code_unsafe": {
+          "annotations": {
+            "destructive_hint": true,
+            "open_world_hint": true,
+            "read_only_hint": false,
+            "title": "Run Playwright code (unsafe)"
+          },
+          "description": "Run a Playwright code snippet. Unsafe: executes arbitrary JavaScript in the Playwright server process and is RCE-equivalent.",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "description": "A JavaScript function containing Playwright code to execute. It will be invoked with a single argument, page, which you can use for any page interaction. For example: `async (page) => { await page.getByRole('button', { name: 'Submit' }).click(); return await page.title(); }`",
+                "type": "string"
+              },
+              "filename": {
+                "description": "Load code from the specified file. Relative file names are resolved against the workspace root. If both code and filename are provided, code will be ignored.",
+                "type": "string"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "browser_select_option": {
+          "annotations": {
+            "destructive_hint": true,
+            "open_world_hint": true,
+            "read_only_hint": false,
+            "title": "Select option"
+          },
+          "description": "Select an option in a dropdown",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "element": {
+                "description": "Human-readable element description used to obtain permission to interact with the element",
+                "type": "string"
+              },
+              "target": {
+                "description": "Exact target element reference from the page snapshot, or a unique element selector",
+                "type": "string"
+              },
+              "values": {
+                "description": "Array of values to select in the dropdown. This can be a single value or multiple values.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "target",
+              "values"
+            ],
+            "type": "object"
+          }
+        },
+        "browser_snapshot": {
+          "annotations": {
+            "destructive_hint": false,
+            "open_world_hint": true,
+            "read_only_hint": true,
+            "title": "Page snapshot"
+          },
+          "description": "Capture accessibility snapshot of the current page, this is better than screenshot",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "boxes": {
+                "description": "Include each element's bounding box as [box=x,y,width,height] in the snapshot. Coordinates are viewport-relative, in CSS pixels (Element.getBoundingClientRect)",
+                "type": "boolean"
+              },
+              "depth": {
+                "description": "Limit the depth of the snapshot tree",
+                "type": "number"
+              },
+              "filename": {
+                "description": "Save snapshot to a file instead of returning it in the response. Relative file names are resolved against the workspace root.",
+                "type": "string"
+              },
+              "target": {
+                "description": "Exact target element reference from the page snapshot, or a unique element selector",
+                "type": "string"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "browser_tabs": {
+          "annotations": {
+            "destructive_hint": true,
+            "open_world_hint": true,
+            "read_only_hint": false,
+            "title": "Manage tabs"
+          },
+          "description": "List, create, close, or select a browser tab.",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "description": "Operation to perform",
+                "enum": [
+                  "list",
+                  "new",
+                  "close",
+                  "select"
+                ],
+                "type": "string"
+              },
+              "index": {
+                "description": "Tab index, used for close/select. If omitted for close, current tab is closed.",
+                "type": "number"
+              },
+              "isolatedContext": {
+                "description": "Name of an isolated browser context to create the new tab in, used for new. Tabs in the same isolated context share cookies and storage, tabs in different contexts are fully isolated. If omitted or \"default\", the tab is created in the default context.",
+                "type": "string"
+              },
+              "url": {
+                "description": "URL to navigate to in the new tab, used for new.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "action"
+            ],
+            "type": "object"
+          }
+        },
+        "browser_take_screenshot": {
+          "annotations": {
+            "destructive_hint": false,
+            "open_world_hint": true,
+            "read_only_hint": true,
+            "title": "Take a screenshot"
+          },
+          "description": "Take a screenshot of the current page. Use browser_snapshot for actions by default. With the vision capability enabled, use screenshot coordinates with the coordinate-based mouse tools for elements not exposed in the accessibility snapshot.",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "element": {
+                "description": "Human-readable element description used to obtain permission to interact with the element",
+                "type": "string"
+              },
+              "filename": {
+                "description": "File name to save the screenshot to. Relative file names are resolved against the workspace root. If not specified, the screenshot is saved into the output directory as `page-{timestamp}.{png|jpeg|webp}`.",
+                "type": "string"
+              },
+              "fullPage": {
+                "description": "When true, takes a screenshot of the full scrollable page, instead of the currently visible viewport. Cannot be used with element screenshots.",
+                "type": "boolean"
+              },
+              "omitBackground": {
+                "description": "When true, hides the default white background, so that png and webp screenshots can be transparent. Does not remove CSS backgrounds. Not applicable to jpeg. Not supported in Firefox.",
+                "type": "boolean"
+              },
+              "scale": {
+                "default": "css",
+                "description": "Image resolution scale. \"css\" produces a screenshot sized in CSS pixels (smaller, consistent across devices). \"device\" produces a high-resolution screenshot using device pixels (larger, accounts for the device pixel ratio). Default is css.",
+                "enum": [
+                  "css",
+                  "device"
+                ],
+                "type": "string"
+              },
+              "target": {
+                "description": "Exact target element reference from the page snapshot, or a unique element selector",
+                "type": "string"
+              },
+              "type": {
+                "description": "Image format for the screenshot. If unset, inferred from the filename extension, otherwise png.",
+                "enum": [
+                  "png",
+                  "jpeg",
+                  "webp"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "scale"
+            ],
+            "type": "object"
+          }
+        },
+        "browser_type": {
+          "annotations": {
+            "destructive_hint": true,
+            "open_world_hint": true,
+            "read_only_hint": false,
+            "title": "Type text"
+          },
+          "description": "Type text into editable element",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "element": {
+                "description": "Human-readable element description used to obtain permission to interact with the element",
+                "type": "string"
+              },
+              "slowly": {
+                "description": "Whether to type one character at a time. Useful for triggering key handlers in the page. By default entire text is filled in at once.",
+                "type": "boolean"
+              },
+              "submit": {
+                "description": "Whether to submit entered text (press Enter after)",
+                "type": "boolean"
+              },
+              "target": {
+                "description": "Exact target element reference from the page snapshot, or a unique element selector",
+                "type": "string"
+              },
+              "text": {
+                "description": "Text to type into the element",
+                "type": "string"
+              }
+            },
+            "required": [
+              "target",
+              "text"
+            ],
+            "type": "object"
+          }
+        },
+        "browser_wait_for": {
+          "annotations": {
+            "destructive_hint": false,
+            "open_world_hint": true,
+            "read_only_hint": true,
+            "title": "Wait for"
+          },
+          "description": "Wait for text to appear or disappear or a specified time to pass. When both text and textGone are provided, waits for the first one to happen",
+          "input_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "text": {
+                "description": "The text to wait for",
+                "type": "string"
+              },
+              "textGone": {
+                "description": "The text to wait for to disappear",
+                "type": "string"
+              },
+              "time": {
+                "description": "The time to wait in seconds, at most 30. When combined with text or textGone, serves as a timeout for them instead of the default action timeout",
+                "type": "number"
+              }
+            },
+            "type": "object"
+          }
+        }
+      }
+    },
+    "time": {
+      "instructions": null,
+      "tools": {
+        "convert_time": {
+          "annotations": {
+            "destructive_hint": false,
+            "idempotent_hint": true,
+            "open_world_hint": false,
+            "read_only_hint": true
+          },
+          "description": "Convert time between timezones",
+          "input_schema": {
+            "properties": {
+              "date": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Calendar date of the time in the source timezone, as YYYY-MM-DD (e.g., '2027-03-15'). Optional: defaults to the current date in the source timezone when omitted. Set it when the time is on another day, since UTC offsets change with daylight saving."
+              },
+              "source_timezone": {
+                "default": "Etc/UTC",
+                "description": "Source IANA timezone name (e.g., 'America/New_York', 'Europe/London'). Optional: defaults to the server's local timezone, 'Etc/UTC', when omitted.",
+                "type": "string"
+              },
+              "target_timezone": {
+                "default": "Etc/UTC",
+                "description": "Target IANA timezone name (e.g., 'Asia/Tokyo', 'America/San_Francisco'). Optional: defaults to the server's local timezone, 'Etc/UTC', when omitted.",
+                "type": "string"
+              },
+              "time": {
+                "description": "Time to convert in 24-hour format: HH:MM, HH:MM:SS or HH:MM:SS.ffffff (1 to 6 fractional digits)",
+                "type": "string"
+              }
+            },
+            "required": [
+              "time"
+            ],
+            "type": "object"
+          },
+          "output_schema": {
+            "$defs": {
+              "LaterOccurrence": {
+                "description": "The second reading of an ambiguous source time (#5196).",
+                "properties": {
+                  "note": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "$ref": "#/$defs/TimeResult"
+                  },
+                  "target": {
+                    "$ref": "#/$defs/TimeResult"
+                  },
+                  "time_difference": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "note",
+                  "source",
+                  "target",
+                  "time_difference"
+                ],
+                "title": "LaterOccurrence",
+                "type": "object"
+              },
+              "TimeResult": {
+                "properties": {
+                  "datetime": {
+                    "type": "string"
+                  },
+                  "day_of_week": {
+                    "type": "string"
+                  },
+                  "is_dst": {
+                    "type": "boolean"
+                  },
+                  "timezone": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "timezone",
+                  "datetime",
+                  "day_of_week",
+                  "is_dst"
+                ],
+                "title": "TimeResult",
+                "type": "object"
+              }
+            },
+            "properties": {
+              "later_occurrence": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/LaterOccurrence"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Set only when the source time occurs twice on this date because a clock change repeats it (a DST fall-back): the same conversion at its second occurrence. source and target are the first."
+              },
+              "source": {
+                "$ref": "#/$defs/TimeResult"
+              },
+              "target": {
+                "$ref": "#/$defs/TimeResult"
+              },
+              "time_difference": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "source",
+              "target",
+              "time_difference"
+            ],
+            "title": "TimeConversionResult",
+            "type": "object"
+          }
+        },
+        "get_current_time": {
+          "annotations": {
+            "destructive_hint": false,
+            "idempotent_hint": true,
+            "open_world_hint": false,
+            "read_only_hint": true
+          },
+          "description": "Get current time in a specific timezone",
+          "input_schema": {
+            "properties": {
+              "timezone": {
+                "default": "Etc/UTC",
+                "description": "IANA timezone name (e.g., 'America/New_York', 'Europe/London'). Optional: defaults to the server's local timezone, 'Etc/UTC', when omitted.",
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "output_schema": {
+            "properties": {
+              "datetime": {
+                "type": "string"
+              },
+              "day_of_week": {
+                "type": "string"
+              },
+              "is_dst": {
+                "type": "boolean"
+              },
+              "timezone": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "timezone",
+              "datetime",
+              "day_of_week",
+              "is_dst"
+            ],
+            "title": "TimeResult",
+            "type": "object"
+          }
+        },
+        "get_time_ago": {
+          "annotations": {
+            "destructive_hint": false,
+            "idempotent_hint": true,
+            "open_world_hint": false,
+            "read_only_hint": true
+          },
+          "description": "Get the time a given number of days, hours, minutes and seconds ago in a specific timezone",
+          "input_schema": {
+            "properties": {
+              "days_ago": {
+                "default": 0,
+                "description": "Whole days before now",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "hours_ago": {
+                "default": 0,
+                "description": "Whole hours before now",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "minutes_ago": {
+                "default": 0,
+                "description": "Whole minutes before now",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "seconds_ago": {
+                "default": 0,
+                "description": "Whole seconds before now",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "timezone": {
+                "default": "Etc/UTC",
+                "description": "IANA timezone name (e.g., 'America/New_York', 'Europe/London'). Optional: defaults to the server's local timezone, 'Etc/UTC', when omitted.",
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "output_schema": {
+            "properties": {
+              "datetime": {
+                "type": "string"
+              },
+              "day_of_week": {
+                "type": "string"
+              },
+              "is_dst": {
+                "type": "boolean"
+              },
+              "timezone": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "timezone",
+              "datetime",
+              "day_of_week",
+              "is_dst"
+            ],
+            "title": "TimeResult",
+            "type": "object"
+          }
+        }
+      }
+    }
+  },
+  "version": 2
+}

@@ -50,7 +50,7 @@ def stable(results: list[dict[str, Any]]) -> list[dict[str, Any]]:
 def run_demo(out_dir: Path, lang: str, repeat: int, mutation: bool, keep_lab: bool) -> int:
     from mcp_access_review import report
     from mcp_access_review.config import load_project
-    from mcp_access_review.inventory import inventory, lock_from, not_read
+    from mcp_access_review.inventory import inventory, lock_from, not_read, save
     from mcp_access_review.lab import stack
     from mcp_access_review.lab.check import check
     from mcp_access_review.lab.paths import state_dir
@@ -73,11 +73,11 @@ def run_demo(out_dir: Path, lang: str, repeat: int, mutation: bool, keep_lab: bo
     lab_project_env()
     project = load_project(PACKAGE_DIR / "lab" / "project" / "mar.toml")
     inv = inventory(project)
-    (out_dir / "inventory.json").write_text(json.dumps(inv, indent=2))
+    save(inv, out_dir / "inventory.json")
     if missing := not_read(inv):
         print("these servers of the lab could not be read:", ", ".join(missing))
         return 2
-    (out_dir / "tools.lock.json").write_text(json.dumps(lock_from(inv), indent=2, sort_keys=True))
+    (out_dir / "tools.lock.json").write_text(json.dumps(lock_from(inv), indent=1, sort_keys=True, ensure_ascii=False) + "\n")
 
     runs = []
     for i in range(repeat):
@@ -114,9 +114,10 @@ def run_demo(out_dir: Path, lang: str, repeat: int, mutation: bool, keep_lab: bo
     muts_ok = all(m["scan_caught_it"] for m in muts["mutations"])
     rc = rep["reconcile"]
     rec_ok = rc["failed"] == [] and rec["same_in_all_runs"] and rec["f6"]["met"] and rec["slots_left_after_each_case"] == 0
-    if os.environ.get("MAR_REQUIRE_ALL") == "1" and rc["not_run"]:
-        rec_ok = False              # CI: every case must run, F1 included (its automation needs internet)
     print("6/6 done")
+    if rc["not_run"]:
+        why = dict.fromkeys(c["note"] for c in rc["cases"] if c["verdict"] == "not_run")
+        print(f"  NOT COMPLETE: {', '.join(rc['not_run'])} did not run: {' '.join(why)}")
     print(f"  before: {len(rep['answer']['before_violations'])} things done without the right to do them")
     print(f"  after:  {rep['answer']['after_cases'] - len(rep['answer']['after_failures'])} of {rep['answer']['after_cases']} cases pass")
     if rep["answer"]["after_failures"]:
@@ -146,4 +147,6 @@ def run_demo(out_dir: Path, lang: str, repeat: int, mutation: bool, keep_lab: bo
         print(f"  {p}")
     if not keep_lab:
         stack.down()
-    return 0 if (after_ok and muts_ok and identical and rec_ok) else 1
+    if not (after_ok and muts_ok and identical and rec_ok):
+        return 1
+    return 3 if rc["not_run"] else 0        # 3: nothing failed, but not every case could run here

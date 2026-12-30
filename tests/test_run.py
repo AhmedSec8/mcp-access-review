@@ -11,7 +11,7 @@ import pytest
 
 from mcp_access_review import cli, inventory
 from mcp_access_review.inventory import WHY_NOT, diff_lock
-from mcp_access_review.report import WHY_NOT_AR
+from mcp_access_review.review_page import WHY_NOT_AR
 
 SERVER = """
 import sys
@@ -52,7 +52,7 @@ def another(project: Path, command: str, args: list[str] | None = None) -> None:
 
 def test_everything_read_and_reviewed(project: Path, capsys: pytest.CaptureFixture[str]):
     assert cli.main(["run", "--write-lock"]) == 0
-    assert list(json.loads((project / "tools.lock.json").read_text())["notes"]) == ["read_note"]
+    assert list(json.loads((project / "tools.lock.json").read_text())["servers"]["notes"]["tools"]) == ["read_note"]
     assert cli.main(["run"]) == 0
     assert "NOT READ" not in capsys.readouterr().out
     assert "Not read" not in (project / "results" / "review.en.html").read_text()
@@ -90,7 +90,8 @@ def test_a_server_that_never_answers_does_not_hold_up_the_review(project: Path, 
 
 def test_a_server_that_lists_nothing_any_more_is_noticed():
     inv = {"tools": [], "servers": {"notes": {"tools": 0}, "mail": {"error": "gone"}}}
-    assert diff_lock(inv, {"notes": {"read_note": "1"}, "mail": {"send": "2"}}) == {"new": [], "changed": [], "removed": ["notes.read_note"]}
+    diff = diff_lock(inv, {"notes": {"read_note": "1"}, "mail": {"send": "2"}})
+    assert (diff["new"], diff["changed"], diff["removed"]) == ([], [], ["notes.read_note"])
 
 
 def test_every_reason_has_its_arabic():
