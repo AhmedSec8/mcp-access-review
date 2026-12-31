@@ -62,7 +62,7 @@ To use the approval page yourself: `lab up`, then http://127.0.0.1:8300 with a n
 
 ## Results
 
-From the full run on GitHub, [52275495104](https://github.com/AhmedSec8/mcp-access-review/actions/runs/52275495104), on commit `eb282b0`: three runs that had to give the same verdicts. The files are in [`docs/evidence/demo`](docs/evidence/demo), with the report in [English](docs/evidence/demo/report.en.html) and [Arabic](docs/evidence/demo/report.ar.html).
+From the full run on GitHub, [52863101865](https://github.com/AhmedSec8/mcp-access-review/actions/runs/52863101865), on commit `c4a05ff`: three runs that had to give the same verdicts. The files are in [`docs/evidence/demo`](docs/evidence/demo), with the report in [English](docs/evidence/demo/report.en.html) and [Arabic](docs/evidence/demo/report.ar.html).
 
 | | |
 |---|---|

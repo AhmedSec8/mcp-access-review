@@ -1,5 +1,5 @@
 {
-  "checked_at": "2026-12-28T10:29:06+00:00",
+  "checked_at": "2026-12-30T23:38:13+00:00",
   "problems": [],
   "mcp_servers": {
     "postgres-mcp": {
@@ -52,7 +52,7 @@
     },
     "guard-a": {
       "server": "mcp-access-review-guard",
-      "server_version": "0.1.0",
+      "server_version": "0.2.0",
       "protocol": "2025-11-25",
       "tools": 8,
       "read_only_hint": 0,
@@ -60,7 +60,7 @@
     },
     "guard-b": {
       "server": "mcp-access-review-guard",
-      "server_version": "0.1.0",
+      "server_version": "0.2.0",
       "protocol": "2025-11-25",
       "tools": 8,
       "read_only_hint": 0,
